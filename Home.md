@@ -1,4 +1,4 @@
-Welcome to the brahmios wiki!
+Welcome to the BrahmiOS wiki!
 
 
 What is this project
