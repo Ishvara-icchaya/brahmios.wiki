@@ -1,360 +1,345 @@
 # BrahmiOS
-# Volume VI — Model Fabric Specification
-## Specification Version 1.0
 
-**Document Status:** Architecture Baseline / Engineering Specification  
-**Platform:** BrahmiOS — Local-First Multimodal AI Project Operating System  
-**Primary Implementation Language:** Rust  
-**Specification Version:** 1.0  
-**Date:** 2026-08-10
+# Volume VI --- Model Fabric Specification
 
-**Depends On:**
-- Volume I — Universal Semantic Document Model (USDM) Specification v1.0
-- Volume II — Knowledge Retrieval & Memory Fabric Specification v1.0
-- Volume III — Agent Fabric, Swarm & MCP Specification v1.0
-- Volume IV — Artifact Studio Specification v1.0
-- Volume V — Workspace, Repository & Security Specification v1.0
+## Specification Version 1.1
 
----
+**Document Status:** Architecture Baseline / Engineering Specification\
+**Platform:** BrahmiOS --- Local-First Enterprise Multimodal AI
+Platform\
+**Primary Implementation Language:** Rust\
+**Specification Version:** 1.1\
+**Date:** 2026-08-25
 
-## Abstract
+**Depends On:** - Volume I --- Universal Semantic Document Model (USDM)
+Specification - Volume II --- Knowledge Retrieval & Memory Fabric
+Specification - Volume III --- Agent Fabric, Swarm & MCP Specification -
+Volume IV --- Artifact Studio Specification - Volume V --- Workspace,
+Repository & Security Specification - Volume VII --- Platform Runtime &
+Deployment Specification
 
-The BrahmiOS Model Fabric is the governed execution, routing, adaptation, evaluation, and lifecycle layer for machine-learning models used by the platform.
+------------------------------------------------------------------------
 
-BrahmiOS is intentionally not designed around one LLM.
+# Abstract
 
-A single user request may require several different forms of intelligence:
+The BrahmiOS Model Fabric is the governed execution, routing,
+adaptation, evaluation, resource-management, and lifecycle layer for
+machine-learning models used by the platform.
 
-```text
-language reasoning
-embedding
-reranking
-vision understanding
-object detection
-OCR
-speech recognition
-speech synthesis
-image generation
-image editing
-video understanding
-video generation
-classification
-summarization
-structured extraction
-```
+BrahmiOS is not designed around a single large language model. A user
+request may require language reasoning, embeddings, reranking, vision
+understanding, object detection, OCR, speech recognition, speech
+synthesis, image generation, image editing, video understanding, video
+generation, classification, structured extraction, or specialized
+fine-tuned models. These workloads have different capability, quality,
+privacy, latency, context-window, hardware, and cost requirements.
 
-Different models are optimized for different tasks, hardware profiles, latency requirements, context windows, privacy boundaries, and cost envelopes.
+The Model Fabric provides a stable abstraction between BrahmiOS
+cognitive services and rapidly changing model runtimes and providers.
 
-The Model Fabric therefore provides a stable platform abstraction between:
+Version 1.1 preserves the capability-first, local-first,
+model-independent architecture of Version 1.0 and adds four first-class
+concepts:
 
-```text
-BrahmiOS cognitive services
-```
+1.  **Model Profiles** --- reusable definitions of desired AI behavior
+    by capability.
+2.  **Policy and Preference Resolution** --- explicit resolution of
+    platform defaults, organization policy, project restrictions, user
+    preferences, and task requirements.
+3.  **Model Execution Plans** --- the governed, auditable translation
+    from requested behavior to actual model/runtime parameters.
+4.  **Platform Capability Registry** --- a dynamic representation of
+    what a particular BrahmiOS server can currently execute.
 
-and:
+The core principle is:
 
-```text
-specific model runtimes/providers
-```
+> Applications, agents, projects, and users request model behavior. The
+> Model Fabric determines the permitted and feasible execution.
 
-The architecture allows BrahmiOS to use local models first while retaining controlled access to cloud or specialized external models when organization policy permits.
+The fundamental execution path is:
 
-The fundamental execution pattern is:
-
-```text
+``` text
 Model Request
      ↓
-Task / Modality Classification
+Access / Project Context
      ↓
-Capability Requirements
+Task + Modality Requirements
      ↓
-Security + Locality Policy
+Organization AI Policy
+     ↓
+Project Model Profile
+     ↓
+User Preferences
+     ↓
+Profile / Policy Resolution
      ↓
 Candidate Model Resolution
      ↓
-Hardware / Capacity Check
+Server Capability + Runtime Health
+     ↓
+Resource Feasibility
      ↓
 Quality / Latency / Cost Ranking
      ↓
-Model Runtime
+Model Execution Plan
+     ↓
+Runtime
      ↓
 Normalized Result
      ↓
-Evaluation / Telemetry
+Telemetry / Evaluation / Provenance
 ```
 
-The Model Fabric does not replace the Agent Fabric.
+The Model Fabric does not replace the Agent Fabric. The Agent Fabric
+decides **what cognitive work must be done**; the Model Fabric decides
+**which permitted model/runtime should perform that work**.
 
-The distinction is:
+MCP does not replace the Model Fabric. MCP exposes tools and external
+capabilities. High-frequency inference is a native BrahmiOS platform
+service and does not require MCP traversal.
 
-```text
-Agent Fabric
-    decides WHAT cognitive work must be done.
+------------------------------------------------------------------------
 
-Model Fabric
-    decides WHICH model/runtime should perform that work.
-```
+# Part I --- Architectural Role
 
-Likewise, MCP does not replace the Model Fabric:
-
-```text
-MCP
-    provides tools and external capabilities.
-
-Model Fabric
-    provides inference and model execution.
-```
-
-The Model Fabric is also responsible for the path from a generic foundation model to BrahmiOS-specific intelligence through:
-
-```text
-prompt profiles
-structured output contracts
-retrieval augmentation
-adapter fine-tuning
-LoRA / QLoRA
-embedding fine-tuning
-reranker training
-vision adaptation
-voice profiles
-model evaluation
-model promotion
-model rollback
-```
-
-This volume defines that architecture.
-
----
-
-# Part I — Architectural Role
-
-# 1. Purpose
+## 1. Purpose
 
 The Model Fabric MUST provide a unified interface for:
 
-- model registration;
-- model discovery;
-- model capability declaration;
-- local and remote runtimes;
-- inference;
-- streaming;
-- structured output;
-- multimodal input;
-- model routing;
-- fallback;
-- model loading/unloading;
-- GPU/CPU placement;
-- quantization;
-- batching;
-- context-window management;
-- embeddings;
-- reranking;
-- vision;
-- speech;
-- image generation;
-- video generation;
-- fine-tuning;
-- adapters;
-- evaluation;
-- benchmarking;
-- promotion;
-- rollback;
-- observability;
-- security;
-- data egress policy.
+-   model registration and discovery;
+-   model capability declaration;
+-   local and remote inference;
+-   streaming;
+-   structured output;
+-   multimodal input;
+-   capability-first routing;
+-   model profiles;
+-   organization model policy;
+-   project model policy;
+-   user model preferences;
+-   execution-plan generation;
+-   fallback;
+-   model loading and unloading;
+-   CPU/GPU placement;
+-   quantization;
+-   batching;
+-   context-window reporting;
+-   embeddings;
+-   reranking;
+-   vision;
+-   object detection;
+-   speech;
+-   image generation and editing;
+-   video understanding and generation;
+-   fine-tuning and adapters;
+-   evaluation and benchmarking;
+-   promotion and rollback;
+-   model observability;
+-   server capability discovery;
+-   data-egress policy;
+-   reproducibility and provenance.
 
----
+## 2. Position in BrahmiOS
 
-# 2. Position in BrahmiOS
-
-```text
+``` text
                            USER
-                             │
-                             ▼
-                        Task Router
-                             │
-              ┌──────────────┴──────────────┐
-              ▼                             ▼
-          Direct Path                 Agent / Swarm
-              │                             │
-              └──────────────┬──────────────┘
-                             ▼
+                            │
+                            ▼
+                       Task Router
+                            │
+             ┌──────────────┴──────────────┐
+             ▼                             ▼
+         Direct Path                  Agent / Swarm
+             │                             │
+             └──────────────┬──────────────┘
+                            ▼
                      Context Assembly
-                             │
-                             ▼
-                        MODEL FABRIC
-                             │
-         ┌───────────────────┼─────────────────────┐
-         ▼                   ▼                     ▼
-      Local LLM          Local Multimodal      External Model
-         │                   │                     │
-         ▼                   ▼                     ▼
-       GPU/CPU             GPU/CPU              Provider API
+                            │
+                            ▼
+                       MODEL FABRIC
+                            │
+              ┌─────────────┼─────────────┐
+              ▼             ▼             ▼
+          Local LLM     Local Multi-    External
+                         modal Model      Provider
+              │             │             │
+              ▼             ▼             ▼
+            GPU/CPU       GPU/CPU      Provider API
 ```
 
----
+## 3. Responsibility Boundary
 
-# 3. Model Fabric vs Agent Fabric
+  Concern                          Agent Fabric       Model Fabric
+  ------------------------------ -------------- ------------------
+  Decompose business task                   Yes                 No
+  Build task DAG                            Yes                 No
+  Select specialist agent                   Yes                 No
+  Invoke MCP capability                     Yes                 No
+  Request reasoning capability              Yes           Receives
+  Select LLM/VLM                             No                Yes
+  Select embedding/reranker                  No                Yes
+  Resolve model policy                       No                Yes
+  Resolve user preference                    No                Yes
+  Manage model runtime                       No                Yes
+  Quantization                               No                Yes
+  GPU scheduling                             No                Yes
+  Fine-tuning                       Coordinates   Executes/manages
+  Model evaluation                  May request                Yes
+  Model lifecycle                            No                Yes
 
-The two systems have separate responsibilities.
+Agents SHOULD request logical capabilities such as `Reasoning.High`,
+`Summarization.Fast`, `Vision.Document`, or `Embedding.Document`, rather
+than hard-coding model brands.
 
-| Concern | Agent Fabric | Model Fabric |
-|---|---|---|
-| Decompose task | Yes | No |
-| Build task DAG | Yes | No |
-| Select specialist agent | Yes | No |
-| Invoke MCP capability | Yes | No |
-| Select LLM | No | Yes |
-| Select embedding model | No | Yes |
-| Select vision model | No | Yes |
-| Manage model runtime | No | Yes |
-| Quantization | No | Yes |
-| Fine-tuning | Coordinates | Executes/manages |
-| Evaluate model | May request | Yes |
-| GPU scheduling | No | Yes |
+------------------------------------------------------------------------
 
-An Agent SHOULD request a capability such as:
+# Part II --- Core Principles
 
-```text
-ReasoningHigh
-SummarizationFast
-VisionUnderstanding
-EmbeddingDocument
-```
-
-rather than hard-coding a model name.
-
----
-
-# Part II — Core Principles
-
-# 4. Capability-First Routing
+## 4. Capability-First Routing
 
 Application code SHOULD request capabilities, not providers.
 
 Bad:
 
-```rust
-call_qwen_32b(...)
+``` rust
+call_specific_model_32b(request).await?;
 ```
 
 Preferred:
 
-```rust
-model_fabric.infer(
-    ModelCapability::Reasoning,
-    request
-).await?;
+``` rust
+model_fabric
+    .infer(ModelCapability::Reasoning, request)
+    .await?;
 ```
 
----
+Model brands are implementation choices. Capability contracts are
+platform contracts.
 
-# 5. Local-First
+## 5. Local-First
 
-For on-prem BrahmiOS:
+For on-premises BrahmiOS, local execution is preferred where it meets
+task requirements and policy.
 
-```text
-Local Model
-   ↓
+``` text
+Local Preferred Model
+       ↓
 Local Alternate
-   ↓
-External Model only if policy allows
+       ↓
+External Model only if policy permits
 ```
 
-Local-first is a policy preference, not a requirement that every workload must use the same local model.
+Local-first does not imply that one model must perform every workload.
 
----
+## 6. Model Independence
 
-# 6. Model Independence
+BrahmiOS domain services MUST NOT depend directly on a particular
+inference server, provider API, model family, or model repository.
+Runtime-specific behavior belongs behind adapters.
 
-BrahmiOS domain services MUST NOT depend directly on:
+## 7. Models Are Versioned Assets
 
-```text
-Ollama
-llama.cpp
-vLLM
-Transformers
-OpenAI-compatible API
-specific Hugging Face model
-specific cloud model
+A materially executable model identity includes:
+
+-   family;
+-   weights/revision;
+-   quantization;
+-   adapter;
+-   runtime compatibility;
+-   configuration;
+-   tokenizer where relevant.
+
+A material change MAY create a distinct executable model version.
+
+## 8. Reproducibility
+
+Production inference SHOULD record sufficient model, prompt, adapter,
+policy, and execution identity to reproduce or investigate an output.
+
+## 9. Security Before Quality
+
+A higher-quality model MUST NOT be selected if its use violates
+organization policy, project classification, locality policy, or
+data-egress restrictions.
+
+## 10. Graceful Degradation
+
+BrahmiOS SHOULD remain useful when:
+
+-   the preferred GPU is full;
+-   the preferred model is unavailable;
+-   the server is disconnected from the internet;
+-   an external provider fails;
+-   a large model cannot be loaded;
+-   a specialized capability is temporarily unavailable.
+
+## 11. Preference Is Not Authority
+
+A user preference is an input to model resolution, not an authorization
+grant.
+
+A user preference MUST NOT override:
+
+-   organization security policy;
+-   project restrictions;
+-   data-egress restrictions;
+-   required task capabilities;
+-   model lifecycle restrictions;
+-   runtime safety limits;
+-   available hardware resources.
+
+## 12. Behavior Is Separate From Execution
+
+Normal callers express desired behavior:
+
+``` text
+Reasoning = High
+Creativity = Conservative
+Quality = BestAvailable
+Model = Auto
+Locality = OrganizationDefault
 ```
 
-These belong behind adapters.
+The Model Fabric translates that into executable parameters:
 
----
-
-# 7. Models Are Versioned Assets
-
-A model identity includes:
-
-```text
-model family
-weights
-revision
-quantization
-adapter
-runtime
-configuration
+``` text
+model = reasoning.local.production
+runtime = local-gpu
+temperature = 0.2
+max_output_tokens = 8192
+quantization = int4
+device = gpu:0
 ```
 
-Changing any material component may produce a new executable model version.
+The latter is normally not user-managed.
 
----
+------------------------------------------------------------------------
 
-# 8. Reproducibility
+# Part III --- Model Taxonomy
 
-Production inference SHOULD record sufficient model identity to reproduce or investigate an output.
-
----
-
-# 9. Security Before Quality
-
-A higher-quality cloud model MUST NOT be selected if policy prohibits data egress.
-
----
-
-# 10. Graceful Degradation
-
-The platform should remain useful when:
-
-```text
-GPU is full
-preferred model is unavailable
-internet is unavailable
-external provider fails
-large model cannot load
-```
-
----
-
-# Part III — Model Taxonomy
-
-# 11. Model Families
+## 13. Model Families
 
 BrahmiOS recognizes at least:
 
-```text
-Language Models
-Multimodal Language Models
-Embedding Models
-Rerankers
-Vision Models
-Object Detection Models
-Speech Recognition Models
-Speech Synthesis Models
-Image Generation Models
-Image Editing Models
-Video Understanding Models
-Video Generation Models
-Classification Models
-Specialized Fine-Tuned Models
-```
+-   Language Models;
+-   Multimodal Language Models;
+-   Embedding Models;
+-   Rerankers;
+-   Vision Models;
+-   Object Detection Models;
+-   OCR Models;
+-   Speech Recognition Models;
+-   Speech Synthesis Models;
+-   Image Generation Models;
+-   Image Editing Models;
+-   Video Understanding Models;
+-   Video Generation Models;
+-   Classification Models;
+-   Specialized Fine-Tuned Models.
 
----
+## 14. ModelCapability
 
-# 12. ModelCapability
-
-```rust
+``` rust
 pub enum ModelCapability {
     Chat,
     Reasoning,
@@ -368,6 +353,7 @@ pub enum ModelCapability {
 
     VisionUnderstanding,
     ObjectDetection,
+    Ocr,
     ImageEmbedding,
     ImageGeneration,
     ImageEditing,
@@ -382,16 +368,13 @@ pub enum ModelCapability {
 }
 ```
 
----
+## 15. Capability Profiles
 
-# 13. Capability Profiles
+Capabilities SHOULD support logical profiles:
 
-Capabilities SHOULD support profiles.
-
-Examples:
-
-```text
+``` text
 Reasoning.Fast
+Reasoning.Balanced
 Reasoning.High
 Summarization.Fast
 Embedding.Document
@@ -400,17 +383,21 @@ Vision.Document
 Vision.Scene
 Speech.RealTime
 Speech.HighAccuracy
+Image.Fast
+Image.HighQuality
+Video.Understanding
 ```
 
----
+------------------------------------------------------------------------
 
-# Part IV — Model Registry
+# Part IV --- Model Registry
 
-# 14. Model Registry
+## 16. Model Registry
 
-The Model Registry is the authoritative catalog of executable models known to BrahmiOS.
+The Model Registry is the authoritative catalog of executable models
+known to BrahmiOS.
 
-```rust
+``` rust
 pub struct ModelDescriptor {
     pub id: ModelId,
     pub version: ModelVersion,
@@ -419,30 +406,25 @@ pub struct ModelDescriptor {
     pub display_name: String,
 
     pub capabilities: Vec<ModelCapabilityDescriptor>,
-
     pub modality: ModelModality,
 
     pub runtime: RuntimeReference,
-
     pub artifact: ModelArtifactReference,
 
     pub resource_profile: ResourceProfile,
-
     pub context_profile: Option<ContextProfile>,
 
     pub security_profile: ModelSecurityProfile,
-
     pub lifecycle: ModelLifecycle,
-
     pub provenance: ModelProvenance,
+
+    pub quality_profile: Option<ModelQualityProfile>,
 }
 ```
 
----
+## 17. Model Modality
 
-# 15. Model Modality
-
-```rust
+``` rust
 pub enum ModelModality {
     Text,
     Vision,
@@ -454,11 +436,9 @@ pub enum ModelModality {
 }
 ```
 
----
+## 18. Model Version
 
-# 16. Model Version
-
-```rust
+``` rust
 pub struct ModelVersion {
     pub revision: String,
     pub quantization: Option<Quantization>,
@@ -466,11 +446,9 @@ pub struct ModelVersion {
 }
 ```
 
----
+## 19. Model Lifecycle
 
-# 17. Model Lifecycle
-
-```rust
+``` rust
 pub enum ModelLifecycle {
     Registered,
     Testing,
@@ -482,11 +460,11 @@ pub enum ModelLifecycle {
 }
 ```
 
----
+Only lifecycle-eligible models MAY serve production requests.
 
-# 18. Model Provenance
+## 20. Model Provenance
 
-```rust
+``` rust
 pub struct ModelProvenance {
     pub source: String,
     pub license: Option<String>,
@@ -496,20 +474,18 @@ pub struct ModelProvenance {
 }
 ```
 
-Model license metadata SHOULD be preserved.
+Model license and source metadata SHOULD be preserved.
 
----
+------------------------------------------------------------------------
 
-# Part V — Runtime Abstraction
+# Part V --- Runtime Abstraction
 
-# 19. ModelRuntime
+## 21. ModelRuntime
 
-```rust
+``` rust
 #[async_trait]
 pub trait ModelRuntime: Send + Sync {
-    async fn health(
-        &self,
-    ) -> Result<RuntimeHealth, ModelError>;
+    async fn health(&self) -> Result<RuntimeHealth, ModelError>;
 
     async fn load(
         &self,
@@ -524,102 +500,94 @@ pub trait ModelRuntime: Send + Sync {
     async fn infer(
         &self,
         model: &LoadedModel,
-        request: ModelRequest,
+        request: RuntimeModelRequest,
     ) -> Result<ModelResponse, ModelError>;
 }
 ```
 
----
+## 22. Streaming Runtime
 
-# 20. Streaming Runtime
-
-```rust
+``` rust
 #[async_trait]
 pub trait StreamingModelRuntime: ModelRuntime {
     async fn infer_stream(
         &self,
         model: &LoadedModel,
-        request: ModelRequest,
+        request: RuntimeModelRequest,
     ) -> Result<ModelStream, ModelError>;
 }
 ```
 
----
-
-# 21. Runtime Adapters
+## 23. Runtime Adapters
 
 Potential adapters include:
 
-```text
-llama.cpp
-Ollama
-vLLM
-Candle
-ONNX Runtime
-TensorRT
-Whisper-compatible runtime
-Diffusion runtime
-external provider adapter
-OpenAI-compatible endpoint
-```
+-   Candle;
+-   llama.cpp-compatible runtimes;
+-   Ollama-compatible runtimes;
+-   vLLM-compatible runtimes;
+-   ONNX Runtime;
+-   TensorRT;
+-   ASR runtimes;
+-   diffusion runtimes;
+-   video runtimes;
+-   external-provider adapters;
+-   OpenAI-compatible endpoints.
 
-The architecture does not require all adapters in v1.
+The architecture does not require every adapter in the first release.
 
----
+## 24. Rust-Native Runtime
 
-# 22. Rust-Native Runtime
+BrahmiOS MAY use Rust-native inference where it is technically
+appropriate. It MUST NOT force all useful model execution or training
+into Rust.
 
-BrahmiOS MAY use Candle for selected Rust-native model execution.
+Python/CUDA workers MAY coexist behind stable runtime contracts where
+ecosystem maturity makes that more practical.
 
-However, the Model Fabric MUST NOT assume every useful model can or should be executed natively in Rust.
+------------------------------------------------------------------------
 
-Python-backed training or specialized inference processes MAY coexist behind stable service/runtime interfaces.
+# Part VI --- Model Request Contract
 
----
+## 25. ModelRequest
 
-# Part VI — Model Request
+Version 1.1 separates user-facing preferences from low-level generation
+overrides.
 
-# 23. ModelRequest
-
-```rust
+``` rust
 pub struct ModelRequest {
     pub request_id: RequestId,
 
     pub access: AccessContext,
 
     pub task: ModelTask,
-
     pub inputs: Vec<ModelInput>,
 
     pub requirements: ModelRequirements,
 
-    pub generation: GenerationParameters,
+    pub preferences: Option<ModelPreferences>,
+
+    // Advanced/internal callers only.
+    pub generation_overrides: Option<GenerationParameters>,
 
     pub output: OutputContract,
-
     pub trace: TraceContext,
 }
 ```
 
----
+## 26. ModelTask
 
-# 24. ModelTask
-
-```rust
+``` rust
 pub struct ModelTask {
     pub capability: ModelCapability,
-
     pub profile: Option<String>,
-
     pub objective: Option<String>,
 }
 ```
 
----
+## 27. ModelInput
 
-# 25. ModelInput
-
-```rust
+``` rust
 pub enum ModelInput {
     Text(String),
     Image(MediaReference),
@@ -630,37 +598,32 @@ pub enum ModelInput {
 }
 ```
 
----
+## 28. ModelRequirements
 
-# 26. ModelRequirements
-
-```rust
+``` rust
 pub struct ModelRequirements {
     pub locality: LocalityPolicy,
 
     pub max_latency_ms: Option<u64>,
-
     pub minimum_quality: Option<f32>,
-
     pub context_tokens_required: Option<u32>,
 
     pub modalities: Vec<ModelModality>,
 
     pub structured_output_required: bool,
-
     pub streaming_required: bool,
 
     pub preferred_models: Vec<ModelId>,
-
     pub excluded_models: Vec<ModelId>,
 }
 ```
 
----
+Requirements are task constraints. They are distinct from user
+preferences.
 
-# 27. Generation Parameters
+## 29. GenerationParameters
 
-```rust
+``` rust
 pub struct GenerationParameters {
     pub max_output_tokens: Option<u32>,
     pub temperature: Option<f32>,
@@ -670,15 +633,288 @@ pub struct GenerationParameters {
 }
 ```
 
-Deterministic tasks SHOULD use appropriately conservative generation parameters.
+Deterministic tasks SHOULD use conservative parameters. These values
+SHOULD normally be resolved by Model Fabric profiles rather than
+manually selected by end users.
 
----
+------------------------------------------------------------------------
 
-# Part VII — Output Contracts
+# Part VII --- Model Profiles and User Preferences
 
-# 28. OutputContract
+## 30. ModelProfile
 
-```rust
+A Model Profile is a reusable declaration of desired model behavior for
+one or more capabilities.
+
+``` rust
+pub struct ModelProfile {
+    pub id: ModelProfileId,
+    pub name: String,
+
+    pub capability_profiles: Vec<CapabilityPreference>,
+
+    pub default_reasoning: ReasoningPreference,
+    pub default_creativity: CreativityPreference,
+    pub default_quality: QualityPreference,
+
+    pub generation_defaults: GenerationParameters,
+
+    pub locality: LocalityPreference,
+
+    pub lifecycle: ProfileLifecycle,
+}
+```
+
+Profiles MAY be defined at platform, organization, or project scope.
+
+## 31. UserModelPreferences
+
+``` rust
+pub struct UserModelPreferences {
+    pub model_preference: ModelPreference,
+    pub reasoning: ReasoningPreference,
+    pub creativity: CreativityPreference,
+    pub response_length: ResponseLengthPreference,
+    pub quality: QualityPreference,
+    pub locality: LocalityPreference,
+}
+```
+
+``` rust
+pub enum ModelPreference {
+    Auto,
+    Preferred(ModelId),
+    PreferredFamily(String),
+}
+
+pub enum ReasoningPreference {
+    Fast,
+    Balanced,
+    High,
+}
+
+pub enum CreativityPreference {
+    Conservative,
+    Balanced,
+    Creative,
+}
+
+pub enum QualityPreference {
+    Fastest,
+    Balanced,
+    BestAvailable,
+}
+```
+
+The normal default SHOULD be `Auto`.
+
+## 32. User Preference Example
+
+``` json
+{
+  "model_preference": "Auto",
+  "reasoning": "Balanced",
+  "creativity": "Balanced",
+  "response_length": "Auto",
+  "quality": "Balanced",
+  "locality": "OrganizationDefault"
+}
+```
+
+## 33. Advanced User Controls
+
+BrahmiOS MAY expose advanced model controls to authorized users,
+developers, or administrators.
+
+Advanced controls MAY include:
+
+-   explicit model selection;
+-   temperature;
+-   top-p;
+-   seed;
+-   maximum output tokens;
+-   deterministic mode;
+-   quality profile.
+
+BrahmiOS SHOULD NOT expose infrastructure parameters such as GPU layer
+count, CUDA device, KV-cache format, tensor parallelism, quantization
+loading strategy, or VRAM reservation as ordinary user preferences.
+
+------------------------------------------------------------------------
+
+# Part VIII --- Organization and Project Model Policy
+
+## 34. OrganizationModelPolicy
+
+``` rust
+pub struct OrganizationModelPolicy {
+    pub organization_id: OrganizationId,
+
+    pub allowed_models: Option<Vec<ModelId>>,
+    pub prohibited_models: Vec<ModelId>,
+
+    pub external_models_allowed: bool,
+    pub approved_external_providers: Vec<ProviderId>,
+
+    pub maximum_context_tokens: Option<u32>,
+    pub maximum_output_tokens: Option<u32>,
+
+    pub training_allowed: bool,
+    pub custom_models_allowed: bool,
+
+    pub default_profile: ModelProfileId,
+}
+```
+
+## 35. ProjectModelProfile
+
+``` rust
+pub struct ProjectModelProfile {
+    pub project_id: ProjectId,
+
+    pub locality: LocalityPolicy,
+
+    pub preferred_reasoning_profile: Option<String>,
+    pub preferred_vision_profile: Option<String>,
+    pub preferred_image_profile: Option<String>,
+    pub preferred_voice_profile: Option<String>,
+
+    pub external_models_allowed: Option<bool>,
+
+    pub minimum_quality: Option<f32>,
+
+    pub overrides: Vec<ModelProfileOverride>,
+}
+```
+
+Projects MAY further restrict organization policy. A project MUST NOT
+broaden a hard organization restriction unless an explicit organization
+policy mechanism authorizes such delegation.
+
+## 36. Resolution Precedence
+
+Policy resolution is not simple inheritance.
+
+The effective precedence is:
+
+``` text
+Security / Compliance Constraints
+             >
+Organization Hard Policy
+             >
+Project Restrictions
+             >
+Task Capability Requirements
+             >
+User Preferences
+             >
+Platform Defaults
+```
+
+A lower level may specialize or narrow behavior but MUST NOT silently
+violate a higher-level hard constraint.
+
+## 37. Example --- Restricted Project
+
+``` text
+Organization:
+    External models = allowed
+
+Project:
+    LocalOnly
+
+User:
+    Preferred model = ExternalModelX
+
+Task:
+    Summarize confidential proposal
+
+Resolution:
+    ExternalModelX rejected by project policy
+        ↓
+    Best permitted local summarization model selected
+```
+
+------------------------------------------------------------------------
+
+# Part IX --- Profile and Policy Resolver
+
+## 38. ModelProfileResolver
+
+``` rust
+#[async_trait]
+pub trait ModelProfileResolver: Send + Sync {
+    async fn resolve(
+        &self,
+        request: &ModelRequest,
+        user: Option<&UserModelPreferences>,
+        project: Option<&ProjectModelProfile>,
+        organization: &OrganizationModelPolicy,
+    ) -> Result<ResolvedModelProfile, ModelPolicyError>;
+}
+```
+
+## 39. ResolvedModelProfile
+
+``` rust
+pub struct ResolvedModelProfile {
+    pub capability: ModelCapability,
+    pub profile: Option<String>,
+
+    pub locality: LocalityPolicy,
+
+    pub permitted_models: Option<Vec<ModelId>>,
+    pub excluded_models: Vec<ModelId>,
+
+    pub permitted_providers: Vec<ProviderId>,
+
+    pub quality: QualityPreference,
+    pub reasoning: ReasoningPreference,
+    pub creativity: CreativityPreference,
+
+    pub generation: ResolvedGenerationParameters,
+
+    pub policy_decisions: Vec<PolicyDecision>,
+}
+```
+
+## 40. Resolution Pipeline
+
+``` text
+ModelRequest
+    ↓
+AccessContext
+    ↓
+Load OrganizationModelPolicy
+    ↓
+Load ProjectModelProfile
+    ↓
+Load UserModelPreferences
+    ↓
+Apply security/compliance constraints
+    ↓
+Apply organization policy
+    ↓
+Apply project restrictions
+    ↓
+Apply task requirements
+    ↓
+Apply compatible user preferences
+    ↓
+Apply platform defaults
+    ↓
+ResolvedModelProfile
+```
+
+Every material override SHOULD be explainable through `PolicyDecision`.
+
+------------------------------------------------------------------------
+
+# Part X --- Output Contracts
+
+## 41. OutputContract
+
+``` rust
 pub enum OutputContract {
     Text,
     Json,
@@ -691,112 +927,91 @@ pub enum OutputContract {
 }
 ```
 
----
+## 42. Structured Output
 
-# 29. Structured Output
+Agents and platform services SHOULD prefer structured outputs when
+another machine component consumes the result.
 
-Agents and platform services SHOULD prefer structured outputs where a machine consumes the result.
+## 43. Validation
 
-Example:
+The Model Fabric SHOULD validate structured outputs before returning
+them downstream. Bounded repair/retry MAY be attempted. Repeated failure
+MUST return an explicit validation error.
 
-```json
-{
-  "type": "object",
-  "required": ["summary", "claims"],
-  "properties": {
-    "summary": {"type": "string"},
-    "claims": {
-      "type": "array",
-      "items": {"type": "string"}
-    }
-  }
-}
-```
+------------------------------------------------------------------------
 
----
+# Part XI --- Model Router
 
-# 30. Validation
+## 44. Routing Responsibility
 
-The Model Fabric SHOULD validate structured outputs before returning them to downstream services.
+The Model Router selects the best permitted executable model for a
+resolved request.
 
-A malformed JSON response should not automatically become a valid Agent handoff.
-
----
-
-# Part VIII — Model Router
-
-# 31. Routing Responsibility
-
-The Model Router selects the best permitted executable model for a request.
-
----
-
-# 32. Routing Inputs
+## 45. Routing Inputs
 
 Candidate selection considers:
 
-```text
-required capability
-input modality
-context size
-structured-output support
-streaming requirement
-organization policy
-project security classification
-locality policy
-runtime health
-model lifecycle
-GPU/CPU capacity
-latency profile
-quality score
-cost
-preferred model
-fallback policy
-```
+-   required capability;
+-   input modality;
+-   context size;
+-   structured-output support;
+-   streaming requirement;
+-   resolved organization/project policy;
+-   locality;
+-   runtime health;
+-   model lifecycle;
+-   server capability availability;
+-   GPU/CPU capacity;
+-   latency profile;
+-   evaluated quality;
+-   cost;
+-   user preference where permitted;
+-   fallback policy.
 
----
+## 46. Routing Pipeline
 
-# 33. Routing Pipeline
-
-```text
-Model Request
-   ↓
+``` text
+ResolvedModelProfile
+       ↓
 Capability Filter
-   ↓
+       ↓
 Modality Filter
-   ↓
+       ↓
 Security / Egress Filter
-   ↓
+       ↓
 Context Compatibility
-   ↓
+       ↓
+Lifecycle Eligibility
+       ↓
+Server Capability Check
+       ↓
 Runtime Availability
-   ↓
+       ↓
 Resource Feasibility
-   ↓
+       ↓
 Quality / Latency / Cost Score
-   ↓
+       ↓
 Selected Model
+       ↓
+ModelExecutionPlan
 ```
 
----
+## 47. ModelRouter Interface
 
-# 34. ModelRouter Interface
-
-```rust
+``` rust
 #[async_trait]
 pub trait ModelRouter: Send + Sync {
     async fn route(
         &self,
         request: &ModelRequest,
+        resolved: &ResolvedModelProfile,
     ) -> Result<ModelRoute, ModelRoutingError>;
 }
 ```
 
----
+## 48. ModelRoute
 
-# 35. ModelRoute
-
-```rust
+``` rust
 pub struct ModelRoute {
     pub model: ModelDescriptor,
     pub runtime: RuntimeReference,
@@ -806,56 +1021,11 @@ pub struct ModelRoute {
 }
 ```
 
----
+## 49. Weighted Routing
 
-# 36. Example Route
+Eligible candidates MAY be scored using:
 
-```json
-{
-  "selected_model": "local-reasoning-14b-q4",
-  "runtime": "llama-cpp-local",
-  "reasons": [
-    "supports Reasoning",
-    "fits available VRAM",
-    "LocalOnly policy",
-    "context requirement satisfied"
-  ],
-  "fallback_chain": [
-    "local-general-8b-q4"
-  ]
-}
-```
-
----
-
-# Part IX — Routing Policies
-
-# 37. Policy Examples
-
-```text
-FastChat
-    prefer smallest acceptable local model
-
-DeepReasoning
-    prefer highest evaluated reasoning score that fits hardware
-
-Embedding
-    pin to active embedding model version
-
-RestrictedProject
-    LocalOnly
-
-ArtifactImageGeneration
-    local preferred; external only when organization permits
-```
-
----
-
-# 38. Weighted Routing
-
-A candidate score MAY be:
-
-```text
+``` text
 Score =
     wq × Quality
   + wl × LatencyFitness
@@ -864,69 +1034,150 @@ Score =
   + wp × PolicyPreference
 ```
 
-Security eligibility is a hard filter, not a weighted preference.
+Security eligibility remains a hard filter and MUST NOT be represented
+merely as a weighted score.
 
----
+------------------------------------------------------------------------
 
-# Part X — Fallback
+# Part XII --- Model Execution Plan
 
-# 39. Fallback Chain
+## 50. Purpose
 
-Fallback may occur when:
+`ModelExecutionPlan` is the authoritative execution decision produced
+before inference.
 
-```text
-model unavailable
-runtime unhealthy
-out of memory
-timeout
-provider error
-context too large
+It captures not merely which model was selected, but how the request is
+permitted and expected to execute.
+
+## 51. ModelExecutionPlan
+
+``` rust
+pub struct ModelExecutionPlan {
+    pub request_id: RequestId,
+
+    pub model: ModelId,
+    pub model_version: ModelVersion,
+    pub runtime: RuntimeReference,
+
+    pub generation: ResolvedGenerationParameters,
+
+    pub placement: Option<ModelPlacement>,
+
+    pub locality: ResolvedLocality,
+
+    pub fallback_chain: Vec<ModelCandidate>,
+
+    pub policy_decisions: Vec<PolicyDecision>,
+    pub resolution_reasons: Vec<ResolutionReason>,
+
+    pub trace: TraceContext,
+}
 ```
 
----
+## 52. Execution Plan Rules
 
-# 40. Fallback Constraints
+Every production inference SHOULD produce an execution plan.
+
+The plan SHOULD be sufficient to answer:
+
+-   which model/version executed;
+-   which runtime executed it;
+-   why it was selected;
+-   which policies constrained selection;
+-   which user preferences were honored or rejected;
+-   which generation parameters were resolved;
+-   which device/placement was used where relevant;
+-   what fallback candidates were permitted.
+
+## 53. Example
+
+User request:
+
+``` json
+{
+  "model_preference": "Auto",
+  "reasoning": "High",
+  "creativity": "Conservative",
+  "quality": "BestAvailable",
+  "locality": "OrganizationDefault"
+}
+```
+
+Resolved execution:
+
+``` json
+{
+  "model": "reasoning.local.production",
+  "version": "2026.08-q4",
+  "runtime": "local-gpu",
+  "temperature": 0.2,
+  "max_output_tokens": 8192,
+  "device": "gpu:0",
+  "locality": "LocalOnly",
+  "reasons": [
+    "task requires Reasoning.High",
+    "project policy resolved to LocalOnly",
+    "model meets evaluated quality threshold",
+    "model fits current GPU capacity"
+  ]
+}
+```
+
+------------------------------------------------------------------------
+
+# Part XIII --- Fallback
+
+## 54. Fallback Conditions
+
+Fallback MAY occur when:
+
+-   model unavailable;
+-   runtime unhealthy;
+-   out of memory;
+-   timeout;
+-   provider error;
+-   context incompatible;
+-   capacity exhausted.
+
+## 55. Fallback Constraints
 
 Fallback MUST preserve:
 
-```text
-security policy
-required modality
-minimum capability
-structured output requirement
-```
+-   security policy;
+-   locality policy;
+-   required modality;
+-   minimum capability;
+-   structured-output requirement;
+-   project restrictions.
 
-A cloud model cannot become a fallback for `LocalOnly`.
+A cloud model MUST NOT become fallback for a `LocalOnly` request.
 
----
+## 56. Quality-Aware Fallback
 
-# 41. Quality-Aware Fallback
+If fallback materially reduces expected quality, the result SHOULD carry
+a degradation indicator.
 
-If fallback materially reduces quality, the response SHOULD carry a degradation indicator for downstream orchestration.
+------------------------------------------------------------------------
 
----
+# Part XIV --- Resource Manager
 
-# Part XI — Model Resource Manager
+## 57. Resource Manager
 
-# 42. Resource Manager
+Local inference must account for:
 
-Local inference must account for limited:
+-   VRAM;
+-   RAM;
+-   CPU;
+-   GPU compute;
+-   model load time;
+-   KV cache;
+-   concurrent sessions;
+-   media generation workload;
+-   background training/evaluation workload.
 
-```text
-VRAM
-RAM
-CPU
-GPU compute
-model load time
-KV cache
-concurrent sessions
-```
+## 58. ResourceProfile
 
----
-
-# 43. ResourceProfile
-
-```rust
+``` rust
 pub struct ResourceProfile {
     pub estimated_vram_bytes: Option<u64>,
     pub estimated_ram_bytes: Option<u64>,
@@ -936,11 +1187,9 @@ pub struct ResourceProfile {
 }
 ```
 
----
+## 59. HardwareInventory
 
-# 44. Hardware Inventory
-
-```rust
+``` rust
 pub struct HardwareInventory {
     pub cpus: Vec<CpuDevice>,
     pub gpus: Vec<GpuDevice>,
@@ -948,11 +1197,9 @@ pub struct HardwareInventory {
 }
 ```
 
----
+## 60. ModelPlacement
 
-# 45. Model Placement
-
-```rust
+``` rust
 pub struct ModelPlacement {
     pub model_id: ModelId,
     pub device: DeviceAssignment,
@@ -960,88 +1207,162 @@ pub struct ModelPlacement {
 }
 ```
 
----
+## 61. Load Policy
 
-# 46. Load Policy
+Models MAY be:
 
-Models may be:
-
-```text
+``` text
 Pinned
 Warm
 OnDemand
 Evictable
 ```
 
----
-
-# 47. Eviction
+## 62. Eviction
 
 When VRAM is constrained:
 
-```text
-active requests protected
-pinned models protected
-least-recently-used evictable model considered
-load cost considered
-```
+1.  protect active requests;
+2.  protect pinned models;
+3.  evaluate least-recently-used evictable models;
+4.  consider model reload cost;
+5.  evict only when safe.
 
 Model eviction is distinct from conversation-history eviction.
 
----
+------------------------------------------------------------------------
 
-# Part XII — Initial Laptop Profile
+# Part XV --- Platform Capability Registry
 
-# 48. Development Hardware
+## 63. Purpose
 
-The initial BrahmiOS environment is designed to operate on a workstation/laptop class system with:
+A BrahmiOS server may have different hardware, models, runtimes,
+licenses, policies, and optional capabilities. Other subsystems MUST NOT
+assume that every deployment can perform every AI operation.
 
-```text
-24 CPU cores
-NVIDIA RTX GPU
-32 GB system RAM
+## 64. PlatformCapabilityRegistry
+
+``` rust
+pub struct PlatformCapabilityRegistry {
+    pub node_id: NodeId,
+
+    pub capabilities: Vec<PlatformCapability>,
+
+    pub hardware: HardwareInventory,
+
+    pub runtimes: Vec<RuntimeCapability>,
+
+    pub models: Vec<AvailableModelCapability>,
+
+    pub refreshed_at: DateTime<Utc>,
+}
 ```
 
-Exact GPU VRAM must be detected at runtime rather than assumed.
+## 65. Capability State
 
----
+A capability MAY be:
 
-# 49. Practical Consequence
-
-The Model Fabric SHOULD expect:
-
-```text
-quantized LLMs
-one major GPU-heavy workload at a time
-small/medium embedding model kept warm
-selective model loading
-CPU fallback for lighter workloads
-serialized or queued image/video generation
+``` rust
+pub enum CapabilityState {
+    Available,
+    Degraded,
+    Unavailable,
+    DisabledByPolicy,
+}
 ```
 
----
+## 66. Capability Derivation
 
-# 50. Avoid Permanent Multi-Model Residency
+Capability availability MUST be derived from the combination of:
 
-The v1 system SHOULD NOT assume that:
+-   registered eligible model;
+-   healthy compatible runtime;
+-   sufficient hardware/resource feasibility;
+-   required license/configuration;
+-   policy permission.
 
-```text
-large LLM
-vision LLM
-image generator
-video generator
-speech model
+A static UI flag alone MUST NOT define actual capability availability.
+
+## 67. Example
+
+``` json
+{
+  "node_id": "brahmi-node-01",
+  "capabilities": {
+    "text_generation": "Available",
+    "reasoning": "Available",
+    "vision": "Available",
+    "object_detection": "Available",
+    "image_generation": "Available",
+    "image_editing": "Available",
+    "speech_recognition": "Available",
+    "speech_synthesis": "Available",
+    "video_understanding": "Available",
+    "video_generation": "Unavailable",
+    "training": "DisabledByPolicy",
+    "external_models": "DisabledByPolicy"
+  }
+}
 ```
 
-can all remain resident in VRAM simultaneously.
+------------------------------------------------------------------------
 
----
+# Part XVI --- Deployment Hardware Profiles
 
-# Part XIII — Quantization
+## 68. Development Profile
 
-# 51. Quantization
+The initial BrahmiOS development environment MAY operate on
+workstation/laptop-class hardware, including a multicore CPU, NVIDIA RTX
+GPU, 32 GB system memory, and local NVMe storage.
 
-```rust
+Exact GPU memory MUST be detected at runtime rather than assumed.
+
+The Development Profile exists for engineering and demonstration.
+Production architecture MUST NOT depend on this profile.
+
+## 69. Development Resource Strategy
+
+On constrained development hardware, BrahmiOS SHOULD expect:
+
+-   quantized LLMs;
+-   selective model loading;
+-   small/medium embedding models kept warm where practical;
+-   CPU fallback for light workloads;
+-   serialized/queued image and video generation;
+-   no assumption that all large models remain resident simultaneously.
+
+## 70. Enterprise Server Profile
+
+Production BrahmiOS is server-first.
+
+Enterprise deployments MAY contain:
+
+-   one or more CPUs;
+-   one or more GPUs;
+-   larger shared memory;
+-   local or network-backed storage;
+-   multiple model workers;
+-   multiple concurrent users;
+-   dedicated inference resources;
+-   specialized media workers;
+-   optional training workers.
+
+Model routing MUST be capability- and resource-driven rather than bound
+to a fixed hardware SKU.
+
+## 71. Future Multi-Node Profile
+
+The Model Fabric SHOULD permit future expansion from one server to
+multiple inference nodes without changing application-facing capability
+contracts.
+
+------------------------------------------------------------------------
+
+# Part XVII --- Quantization
+
+## 72. Quantization
+
+``` rust
 pub enum Quantization {
     Fp32,
     Fp16,
@@ -1053,32 +1374,22 @@ pub enum Quantization {
 }
 ```
 
----
+## 73. Executable Variants
 
-# 52. Quantized Models Are Separate Executable Variants
+Different quantizations SHOULD be separately represented when their
+quality, latency, memory, or runtime behavior differs materially.
 
-A 4-bit model and full-precision model SHOULD have distinct registry variants because their:
+------------------------------------------------------------------------
 
-```text
-resource requirements
-quality
-latency
-runtime
-```
+# Part XVIII --- Context Integration
 
-may differ.
+## 74. Context Assembly Boundary
 
----
-
-# Part XIV — Context Integration
-
-# 53. Context Assembly Boundary
-
-The Knowledge & Memory Fabric owns context assembly/token budgeting.
+The Knowledge & Memory Fabric owns context assembly and token budgeting.
 
 The Model Fabric exposes model limits.
 
-```rust
+``` rust
 pub struct ContextProfile {
     pub max_context_tokens: u32,
     pub max_output_tokens: u32,
@@ -1087,266 +1398,183 @@ pub struct ContextProfile {
 }
 ```
 
----
+## 75. Budget Negotiation
 
-# 54. Budget Negotiation
-
-```text
+``` text
 Context Assembly asks:
-"How much usable context does selected model have?"
+    "What is the usable context for the resolved model?"
 
 Model Fabric returns:
-context profile
+    ContextProfile
 
 Context Assembly reserves:
-system
-user prompt
-output
-multimodal cost
+    system instructions
+    active user input
+    output budget
+    multimodal cost
 
-then allocates:
-history
-memory
-RAG
+Residual is allocated to:
+    memory
+    retrieved evidence
+    recent history
 ```
 
----
+## 76. Tokenizer Service
 
-# 55. Tokenizer Service
+The Model Fabric SHOULD expose tokenizer-aware token estimation so the
+Context Assembly service does not rely on generic character estimates
+when an exact tokenizer is available.
 
-```rust
-pub trait TokenizerService {
-    fn count(
-        &self,
-        model: &ModelDescriptor,
-        input: &ModelInput,
-    ) -> Result<u32, TokenizationError>;
-}
-```
+------------------------------------------------------------------------
 
-Token estimates SHOULD use the selected model's tokenizer when available.
+# Part XIX --- Language Model Service
 
----
+## 77. LanguageModelService
 
-# Part XV — LLM Service
-
-# 56. LanguageModelService
-
-```rust
+``` rust
 #[async_trait]
 pub trait LanguageModelService: Send + Sync {
     async fn generate(
         &self,
         request: ModelRequest,
     ) -> Result<ModelResponse, ModelError>;
+
+    async fn generate_stream(
+        &self,
+        request: ModelRequest,
+    ) -> Result<ModelStream, ModelError>;
 }
 ```
 
----
+## 78. ModelResponse
 
-# 57. ModelResponse
+A normalized response SHOULD contain output, model identity, usage,
+execution-plan reference, warnings, and provenance.
 
-```rust
-pub struct ModelResponse {
-    pub request_id: RequestId,
+------------------------------------------------------------------------
 
-    pub model: ExecutedModelIdentity,
+# Part XX --- Embedding Fabric
 
-    pub output: ModelOutput,
+## 79. Embedding Is First-Class
 
-    pub usage: ModelUsage,
+Embedding is a versioned Model Fabric capability, not an implementation
+detail of Qdrant or another vector store.
 
-    pub finish_reason: FinishReason,
+## 80. Embedding Service
 
-    pub telemetry: ModelTelemetry,
-}
-```
-
----
-
-# 58. Usage
-
-```rust
-pub struct ModelUsage {
-    pub input_tokens: Option<u64>,
-    pub output_tokens: Option<u64>,
-    pub duration_ms: u64,
-}
-```
-
----
-
-# Part XVI — Embedding Fabric
-
-# 59. Embedding Is a First-Class Model Capability
-
-Embedding models MUST NOT be hidden inside the vector database adapter.
-
----
-
-# 60. Embedding Service
-
-```rust
+``` rust
 #[async_trait]
 pub trait EmbeddingService: Send + Sync {
     async fn embed(
         &self,
         request: EmbeddingRequest,
-    ) -> Result<EmbeddingResponse, ModelError>;
+    ) -> Result<EmbeddingResult, ModelError>;
 }
 ```
 
----
+## 81. Embedding Version Identity
 
-# 61. Embedding Model Version
+Every persisted vector SHOULD retain the embedding model/version
+identity used to produce it.
 
-Every SearchDocument vector SHOULD record:
+## 82. Embedding Migration
 
-```text
-embedding model ID
-embedding version
-vector dimension
-generation timestamp
-```
+Changing production embedding models requires controlled re-indexing or
+dual-index migration. Existing vectors MUST NOT be silently interpreted
+as though they came from the new model.
 
----
+------------------------------------------------------------------------
 
-# 62. Embedding Migration
+# Part XXI --- Reranking
 
-Changing the production embedding model requires controlled re-indexing.
+## 83. Reranker
 
-```text
-Embedding v1
-    ↓
-register v2
-    ↓
-benchmark
-    ↓
-dual index / staged rebuild
-    ↓
-activate v2
-    ↓
-retire v1
-```
+Reranking MUST remain independently selectable from vector retrieval.
 
----
-
-# Part XVII — Reranking
-
-# 63. Reranker
-
-Reranking is distinct from embedding similarity.
-
-```rust
+``` rust
 #[async_trait]
-pub trait RerankerService: Send + Sync {
+pub trait RerankingService: Send + Sync {
     async fn rerank(
         &self,
         request: RerankRequest,
-    ) -> Result<RerankResponse, ModelError>;
+    ) -> Result<RankedItems, ModelError>;
 }
 ```
 
----
+## 84. Retrieval Flow
 
-# 64. Retrieval Flow
-
-```text
-Metadata Pre-Filter
-      ↓
-Vector / Lexical Retrieval
-      ↓
-Candidate Fusion
-      ↓
+``` text
+Metadata Filters
+     ↓
+Candidate Retrieval
+     ↓
+Vector / Lexical / Graph Retrieval
+     ↓
 Reranker
-      ↓
-Token-Aware Selection
-      ↓
+     ↓
+Token-Aware Evidence Selection
+     ↓
 Context Assembly
 ```
 
----
+------------------------------------------------------------------------
 
-# Part XVIII — Vision Fabric
+# Part XXII --- Vision Fabric
 
-# 65. Vision Capabilities
+## 85. Vision Capabilities
 
-Vision workloads include:
+Vision MAY include:
 
-```text
-document image understanding
-diagram understanding
-scene understanding
-image captioning
-visual question answering
-object detection
-localization
-image embedding
-```
+-   document visual understanding;
+-   scene understanding;
+-   image captioning;
+-   OCR;
+-   object detection;
+-   localization;
+-   image embedding;
+-   diagram understanding.
 
----
+## 86. VisionModelService
 
-# 66. VisionModelService
-
-```rust
+``` rust
 #[async_trait]
 pub trait VisionModelService: Send + Sync {
     async fn analyze(
         &self,
         request: VisionRequest,
-    ) -> Result<VisionResponse, ModelError>;
+    ) -> Result<VisionResult, ModelError>;
 }
 ```
 
----
+## 87. Object Detection
 
-# 67. DETR and Object Localization
+DETR or another detector MAY be used as an implementation choice. USDM
+MUST depend on normalized localization structures, not on a specific
+detector family.
 
-DETR-family or other detector models MAY be used for object localization.
+## 88. Vision Pipeline
 
-However, USDM should not encode a dependency on DETR.
-
-USDM stores normalized detections:
-
-```rust
-pub struct Detection {
-    pub label: String,
-    pub confidence: f32,
-    pub region: NormalizedRegion,
-    pub model: ExecutedModelIdentity,
-}
-```
-
-The detector is replaceable.
-
----
-
-# 68. Vision Pipeline
-
-```text
+``` text
 Image
   ↓
-Vision Understanding
-  ├── semantic description
-  ├── objects
-  ├── localization
-  ├── relationships
-  └── embeddings
-       ↓
-      USDM
+Metadata
+  ↓
+OCR / Caption / Detection as required
+  ↓
+Normalized Regions + Semantics
+  ↓
+USDM Representations / Elements
 ```
 
----
+------------------------------------------------------------------------
 
-# Part XIX — Video Understanding
+# Part XXIII --- Video Understanding
 
-# 69. Avoid Full-Video LLM Context
+## 89. Avoid Full-Video Context
 
-Short video can still be expensive.
+Short video may still be expensive. Preferred processing:
 
-The preferred pipeline is:
-
-```text
+``` text
 Video
   ↓
 Metadata
@@ -1366,11 +1594,9 @@ Object / Event Detection
 USDM Video Model
 ```
 
----
+## 90. VideoUnderstandingService
 
-# 70. Video Understanding Service
-
-```rust
+``` rust
 #[async_trait]
 pub trait VideoUnderstandingService: Send + Sync {
     async fn analyze(
@@ -1380,31 +1606,19 @@ pub trait VideoUnderstandingService: Send + Sync {
 }
 ```
 
----
+------------------------------------------------------------------------
 
-# Part XX — Speech Recognition
+# Part XXIV --- Speech Recognition
 
-# 71. Speech-to-Text
+## 91. Speech-to-Text
 
 Voice interaction requires a dedicated ASR capability.
 
-```rust
-#[async_trait]
-pub trait SpeechRecognitionService: Send + Sync {
-    async fn transcribe(
-        &self,
-        request: SpeechRecognitionRequest,
-    ) -> Result<Transcript, ModelError>;
-}
-```
-
----
-
-# 72. Streaming ASR
+## 92. Streaming ASR
 
 Interactive voice SHOULD support streaming partial transcription.
 
-```text
+``` text
 Microphone
    ↓
 Voice Activity Detection
@@ -1418,26 +1632,18 @@ Final Transcript
 Task Router
 ```
 
----
+## 93. Transcript Provenance
 
-# 73. Transcript Provenance
+Persisted transcripts SHOULD reference source audio, ASR model/version,
+timestamps, and confidence where available.
 
-Persisted transcripts SHOULD reference:
+------------------------------------------------------------------------
 
-```text
-audio source
-ASR model
-timestamps
-confidence where available
-```
+# Part XXV --- Speech Synthesis and Voice Profiles
 
----
+## 94. Text-to-Speech
 
-# Part XXI — Speech Synthesis
-
-# 74. Text-to-Speech
-
-```rust
+``` rust
 #[async_trait]
 pub trait SpeechSynthesisService: Send + Sync {
     async fn synthesize(
@@ -1447,31 +1653,21 @@ pub trait SpeechSynthesisService: Send + Sync {
 }
 ```
 
----
-
-# 75. Interactive vs Artifact Voice
+## 95. Interactive vs Artifact Voice
 
 BrahmiOS distinguishes:
 
-```text
-Interactive Voice
-    optimized for low latency
+-   **Interactive Voice** --- optimized for low latency.
+-   **Artifact Voice-over** --- optimized for quality and
+    reproducibility.
 
-Artifact Voice-over
-    optimized for quality and reproducibility
-```
+Different models MAY be routed.
 
-Different models may be routed.
-
----
-
-# Part XXII — Voice Profiles & Cloning
-
-# 76. Voice Profile
+## 96. Voice Profile
 
 Voice cloning is represented as a governed model/adapter asset.
 
-```rust
+``` rust
 pub struct VoiceAdapter {
     pub id: VoiceProfileId,
     pub base_model: ModelId,
@@ -1482,21 +1678,17 @@ pub struct VoiceAdapter {
 }
 ```
 
----
-
-# 77. Voice Authorization
+## 97. Voice Authorization
 
 Voice cloning MUST require explicit authorization and provenance.
 
-The platform SHOULD preserve who authorized creation/use of the voice profile.
+------------------------------------------------------------------------
 
----
+# Part XXVI --- Image Generation and Editing
 
-# Part XXIII — Image Generation
+## 98. Image Generation
 
-# 78. Image Generation Service
-
-```rust
+``` rust
 #[async_trait]
 pub trait ImageGenerationService: Send + Sync {
     async fn generate(
@@ -1506,46 +1698,35 @@ pub trait ImageGenerationService: Send + Sync {
 }
 ```
 
----
+## 99. Image Editing
 
-# 79. Image Editing
+Image editing MAY use a different model from text-to-image generation.
 
-Image editing MAY require a different capability/model than text-to-image.
+Capabilities MAY include:
 
-```text
-ImageGeneration
-ImageEditing
-Inpainting
-Outpainting
-Reference-conditioned generation
-```
+-   image generation;
+-   image editing;
+-   inpainting;
+-   outpainting;
+-   reference-conditioned generation.
 
----
+## 100. Artifact Studio Integration
 
-# 80. Artifact Studio Integration
+Generated media SHOULD return to Artifact Studio and USDM with model
+identity, source references, generation time, and lineage.
 
-Generated images return to Artifact Studio and USDM with:
+------------------------------------------------------------------------
 
-```text
-model identity
-source references
-generation timestamp
-lineage
-```
+# Part XXVII --- Video Generation
 
----
+## 101. Specialized Capability
 
-# Part XXIV — Video Generation
+Video generation is a specialized capability behind the same Model
+Fabric abstraction.
 
-# 81. Video Generation Is a Specialized Capability
+## 102. VideoGenerationService
 
-The Model Fabric should expose video generation behind a provider/runtime abstraction.
-
----
-
-# 82. VideoGenerationService
-
-```rust
+``` rust
 #[async_trait]
 pub trait VideoGenerationService: Send + Sync {
     async fn generate(
@@ -1555,327 +1736,142 @@ pub trait VideoGenerationService: Send + Sync {
 }
 ```
 
----
+## 103. Locality
 
-# 83. Locality
+Video generation MUST respect `LocalOnly`, `LocalPreferred`, and
+permitted external execution. Lack of local capability MUST result in an
+explicit unavailable/degraded state rather than silent policy violation.
 
-On initial laptop hardware, high-quality video generation may not be practical locally.
+## 104. Artifact Boundary
 
-The architecture therefore supports:
+Artifact Studio owns script, storyboard, scene planning, timeline,
+narration orchestration, and composition. Model Fabric provides
+individual model capabilities.
 
-```text
-LocalOnly
-LocalPreferred
-CloudAllowed
-```
+------------------------------------------------------------------------
 
-without making cloud video generation mandatory.
+# Part XXVIII --- Prompt Profiles and Adapters
 
----
+## 105. Prompt Profiles
 
-# 84. Artifact Pipeline
+Prompt profiles SHOULD be versioned configuration assets rather than
+hidden strings embedded throughout application code.
 
-The Artifact Studio remains responsible for:
+## 106. Model Adapters
 
-```text
-script
-storyboard
-scene planning
-timeline
-voice-over
-composition
-```
+Adapters MAY include:
 
-The Model Fabric provides individual generative capabilities.
+-   LoRA;
+-   QLoRA;
+-   prompt adapters;
+-   voice adapters;
+-   domain adapters;
+-   vision adapters.
 
----
+Adapters MUST be versioned and governed.
 
-# Part XXV — Prompt Profiles
+------------------------------------------------------------------------
 
-# 85. Prompt Profile
+# Part XXIX --- Fine-Tuning Fabric
 
-System prompts should be versioned configuration, not scattered string literals.
+## 107. Fine-Tuning Is a Pipeline
 
-```rust
-pub struct PromptProfile {
-    pub id: PromptProfileId,
-    pub version: String,
-    pub purpose: String,
-    pub template: String,
-    pub compatible_capabilities: Vec<ModelCapability>,
-}
-```
-
----
-
-# 86. Prompt Versioning
-
-Evaluation results SHOULD reference prompt version as well as model version.
-
-Often:
-
-```text
-model unchanged
-prompt changed
-quality changed
-```
-
----
-
-# Part XXVI — Model Adapters
-
-# 87. Adapter
-
-```rust
-pub struct ModelAdapter {
-    pub id: AdapterId,
-    pub base_model: ModelId,
-    pub adapter_type: AdapterType,
-    pub artifact: ModelArtifactReference,
-    pub lifecycle: ModelLifecycle,
-}
-```
-
----
-
-# 88. Adapter Types
-
-```rust
-pub enum AdapterType {
-    LoRA,
-    QLoRA,
-    Prefix,
-    EmbeddingAdapter,
-    Voice,
-    Vision,
-    Custom(String),
-}
-```
-
----
-
-# 89. Why Adapters
-
-Adapters allow BrahmiOS to specialize models without maintaining a full independent foundation-model checkpoint for every project.
-
----
-
-# Part XXVII — Fine-Tuning Fabric
-
-# 90. Fine-Tuning Is a Pipeline
-
-```text
-Dataset Definition
-     ↓
+``` text
+Dataset
+  ↓
 Dataset Validation
-     ↓
-Train / Validation Split
-     ↓
+  ↓
 Training Configuration
-     ↓
-Training Run
-     ↓
+  ↓
+Training Job
+  ↓
+Model / Adapter Artifact
+  ↓
 Evaluation
-     ↓
-Candidate Adapter/Model
-     ↓
+  ↓
+Candidate
+  ↓
 Promotion
 ```
 
----
+## 108. Training Dataset
 
-# 91. Training Dataset
+Training datasets MUST have stable identity, version, provenance, and
+authorization.
 
-```rust
-pub struct TrainingDataset {
-    pub id: DatasetId,
-    pub organization_id: OrganizationId,
-    pub project_id: Option<ProjectId>,
-    pub task_type: TrainingTaskType,
-    pub examples: DatasetReference,
-    pub version: String,
-    pub provenance: DatasetProvenance,
-}
-```
+## 109. Dataset Governance
 
----
+User feedback MUST NOT automatically become training data. Promotion to
+training data requires filtering, provenance, and policy.
 
-# 92. Dataset Governance
+## 110. Training Job
 
-Training data MUST obey:
-
-```text
-project authorization
-classification
-retention
-external egress policy
-license/provenance constraints
-```
-
----
-
-# 93. Training Job
-
-```rust
+``` rust
 pub struct TrainingJob {
     pub id: TrainingJobId,
-
-    pub base_model: ModelId,
-
-    pub dataset: DatasetId,
-
+    pub base_model: ModelVersionReference,
+    pub dataset: DatasetVersionReference,
     pub method: TrainingMethod,
-
-    pub hyperparameters: serde_json::Value,
-
-    pub status: TrainingStatus,
-
-    pub output: Option<ModelArtifactReference>,
+    pub configuration: TrainingConfiguration,
+    pub requested_by: UserId,
+    pub status: TrainingJobStatus,
 }
 ```
 
----
+## 111. Training Runtime
 
-# 94. Training Methods
+Rust SHOULD own orchestration and governance. Specialized Python/CUDA
+workers MAY perform training where appropriate.
 
-```rust
-pub enum TrainingMethod {
-    LoRA,
-    QLoRA,
-    FullFineTune,
-    EmbeddingFineTune,
-    RerankerFineTune,
-    VoiceFineTune,
-    Custom(String),
-}
-```
+------------------------------------------------------------------------
 
----
+# Part XXX --- Evaluation and Promotion
 
-# 95. Training Runtime
+## 112. Evaluation Is Mandatory
 
-Training MAY be Python-backed even when the BrahmiOS control plane is Rust.
+A model or adapter MUST pass required evaluation gates before production
+promotion.
 
-Preferred boundary:
+## 113. Evaluation Categories
 
-```text
-Rust Training Orchestrator
-      ↓
-Training Job Contract
-      ↓
-Python / CUDA Worker
-      ↓
-Model Artifact
-      ↓
-Model Registry
-```
+Evaluation MAY include:
 
-This preserves the Rust architecture without unnecessarily reimplementing the ML ecosystem.
+-   reasoning;
+-   factuality;
+-   structured output;
+-   retrieval;
+-   embedding;
+-   reranking;
+-   vision;
+-   ASR;
+-   TTS;
+-   artifact generation;
+-   latency;
+-   memory consumption;
+-   token throughput.
 
----
+## 114. Domain Evaluation
 
-# Part XXVIII — Custom Embedding Models
+BrahmiOS SHOULD support project/domain-specific evaluation suites such
+as technical QA, proposal retrieval, artifact fact preservation, and
+USDM extraction.
 
-# 96. Embedding Fine-Tuning
+## 115. EvaluationRun
 
-Custom embeddings are a first-class training task.
-
-Potential training sources:
-
-```text
-query ↔ relevant object
-query ↔ irrelevant object
-document ↔ related document
-entity ↔ supporting evidence
-user feedback
-retrieval evaluation sets
-```
-
----
-
-# 97. Embedding Promotion
-
-An embedding model MUST NOT become production merely because training completed.
-
-It must beat the active model on agreed retrieval metrics.
-
----
-
-# Part XXIX — Evaluation Fabric
-
-# 98. Evaluation Is Mandatory for Model Promotion
-
-```rust
-pub struct EvaluationSuite {
-    pub id: EvaluationSuiteId,
-    pub name: String,
-    pub tasks: Vec<EvaluationTask>,
-    pub metrics: Vec<MetricDefinition>,
-}
-```
-
----
-
-# 99. Evaluation Categories
-
-```text
-Reasoning
-Factuality
-Structured Output
-Retrieval
-Embedding
-Reranking
-Vision
-ASR
-TTS
-Artifact Generation
-Latency
-Memory Consumption
-Token Throughput
-```
-
----
-
-# 100. Project-Specific Evaluation
-
-BrahmiOS SHOULD support domain evaluation suites.
-
-Example:
-
-```text
-Drone Technical QA
-DOT Proposal Retrieval
-Artifact Fact Preservation
-USDM Extraction
-```
-
----
-
-# 101. Evaluation Run
-
-```rust
+``` rust
 pub struct EvaluationRun {
     pub id: EvaluationRunId,
-
     pub model: ModelVersionReference,
-
     pub prompt_profile: Option<PromptProfileId>,
-
     pub suite: EvaluationSuiteId,
-
     pub metrics: Vec<MetricResult>,
-
     pub created_at: DateTime<Utc>,
 }
 ```
 
----
+## 116. Promotion Pipeline
 
-# Part XXX — Model Promotion
-
-# 102. Promotion Pipeline
-
-```text
+``` text
 Registered
    ↓
 Testing
@@ -1887,11 +1883,9 @@ Evaluation Gate
 Production
 ```
 
----
+## 117. Promotion Policy
 
-# 103. Promotion Policy
-
-```rust
+``` rust
 pub struct PromotionPolicy {
     pub required_suites: Vec<EvaluationSuiteId>,
     pub minimum_metrics: Vec<MetricThreshold>,
@@ -1899,64 +1893,49 @@ pub struct PromotionPolicy {
 }
 ```
 
----
+## 118. Rollback
 
-# 104. Rollback
+Production aliases SHOULD support rapid rollback to a previously
+approved version.
 
-Production model routing SHOULD support rapid rollback to a previous approved version.
+------------------------------------------------------------------------
 
----
+# Part XXXI --- A/B, Shadow, and Feedback
 
-# Part XXXI — A/B and Shadow Evaluation
+## 119. Shadow Mode
 
-# 105. Shadow Mode
+Candidate models MAY receive eligible request copies without serving
+user-visible output. Sensitive-data policy still applies.
 
-A candidate model MAY receive a copy of selected requests without serving the user-visible result.
+## 120. A/B Routing
 
-This enables real-world comparison.
+Controlled A/B routing MAY be used under explicit experiment policy.
 
-Sensitive data rules still apply.
+## 121. Feedback Types
 
----
+Feedback MAY include:
 
-# 106. A/B Routing
+-   user approval/rejection;
+-   correction;
+-   accepted rewrite;
+-   rejected rewrite;
+-   retrieval selection;
+-   artifact edits;
+-   validator scores;
+-   task success/failure.
 
-Controlled A/B tests MAY route a percentage of eligible traffic to a candidate model.
+## 122. Feedback Is Not Automatically Training Data
 
-Productionalized enterprise workflows SHOULD use explicit experiment policy rather than random uncontrolled routing.
+Feedback is initially an evaluation/learning signal. Training use
+requires explicit governance.
 
----
+------------------------------------------------------------------------
 
-# Part XXXII — Feedback Loop
+# Part XXXII --- Observability
 
-# 107. Feedback Types
+## 123. ModelTelemetry
 
-```text
-thumbs up/down
-user correction
-accepted rewrite
-rejected rewrite
-retrieval selection
-artifact edit after generation
-validator score
-task success/failure
-```
-
----
-
-# 108. Feedback Is Not Automatically Training Data
-
-Feedback first becomes an evaluation/learning signal.
-
-Promotion to training data requires filtering and provenance.
-
----
-
-# Part XXXIII — Model Observability
-
-# 109. Model Telemetry
-
-```rust
+``` rust
 pub struct ModelTelemetry {
     pub queue_ms: u64,
     pub load_ms: Option<u64>,
@@ -1965,438 +1944,149 @@ pub struct ModelTelemetry {
     pub tokens_per_second: Option<f32>,
 
     pub device: Option<DeviceAssignment>,
-
     pub memory_peak_bytes: Option<u64>,
 
     pub fallback_used: bool,
+
+    pub execution_plan_id: Option<ExecutionPlanId>,
 }
 ```
 
----
+## 124. Operational Metrics
 
-# 110. Metrics
+Track at minimum:
 
-Track:
+-   request count;
+-   success/failure rate;
+-   timeout rate;
+-   fallback rate;
+-   latency;
+-   time-to-first-token;
+-   tokens/second;
+-   input/output tokens;
+-   GPU utilization;
+-   VRAM;
+-   model load time;
+-   queue depth;
+-   structured-output failures;
+-   capability availability;
+-   policy rejection count.
 
-```text
-request count
-success rate
-failure rate
-timeout rate
-fallback rate
-latency
-TTFT
-tokens/sec
-input tokens
-output tokens
-GPU utilization
-VRAM
-model load time
-queue depth
-structured-output failures
-```
+## 125. Quality Metrics
 
----
+Signals MAY include validator failures, regeneration, user correction,
+agent retry, artifact rejection, and retrieval miss.
 
-# 111. Quality Metrics
+------------------------------------------------------------------------
 
-Operational quality signals include:
+# Part XXXIII --- Model Cache and Batching
 
-```text
-validator failures
-user regeneration
-user correction
-agent retry
-artifact rejection
-retrieval miss
-```
+## 126. Cache Types
 
----
+Possible caches include:
 
-# Part XXXIV — Model Cache
+-   loaded-model cache;
+-   tokenization cache;
+-   embedding cache;
+-   deterministic inference cache;
+-   generated-media cache.
 
-# 112. Cache Types
+## 127. Cache Safety
 
-Possible caches:
+Inference cache keys MUST include all semantically relevant inputs,
+including model version, adapter, prompt version, input hash, generation
+parameters, and security scope where required.
 
-```text
-loaded model cache
-tokenization cache
-embedding cache
-deterministic inference cache
-generated media cache
-```
+## 128. Embedding Batching
 
----
+Embedding generation SHOULD support batching.
 
-# 113. Semantic Safety
+## 129. Continuous Batching
 
-Inference caching MUST include all relevant inputs:
+If a runtime supports continuous batching, the adapter MAY expose it
+transparently.
 
-```text
-model version
-adapter
-prompt version
-input hash
-generation parameters
-security scope where applicable
-```
+## 130. Interactive Priority
 
----
+Interactive user workloads SHOULD receive appropriate priority over
+non-urgent background workloads while avoiding starvation.
 
-# Part XXXV — Batching
+------------------------------------------------------------------------
 
-# 114. Embedding Batching
+# Part XXXIV --- External Providers
 
-Embedding generation SHOULD support batching for ingestion throughput.
+## 131. Provider Abstraction
 
----
+External models MUST be accessed through governed provider adapters.
 
-# 115. LLM Continuous Batching
+## 132. Egress Policy
 
-If the selected runtime supports continuous batching, the runtime adapter MAY expose it transparently.
+Before external execution, Model Fabric MUST verify:
 
----
+-   organization permits external execution;
+-   project permits external execution;
+-   provider is approved;
+-   data classification permits egress;
+-   request content does not violate applicable policy.
 
-# 116. Interactive Priority
+## 133. Secrets
 
-Voice/chat interactions may receive higher scheduling priority than background indexing.
+Provider secrets MUST be resolved outside prompts and MUST NOT be stored
+in ordinary project content.
 
----
+## 134. No Silent Cloud Fallback
 
-# Part XXXVI — Workload Scheduler
+A failed local request MUST NOT silently become an external request
+unless the effective policy explicitly permits it.
 
-# 117. Workload Classes
+------------------------------------------------------------------------
 
-```rust
-pub enum ModelWorkloadClass {
-    Interactive,
-    Agent,
-    Retrieval,
-    Ingestion,
-    ArtifactGeneration,
-    Training,
-    Background,
-}
-```
+# Part XXXV --- Security and Access Context
 
----
+## 135. AccessContext
 
-# 118. Scheduling
+Every inference request MUST carry or derive an `AccessContext`
+sufficient to evaluate organization, user, project, role, and relevant
+policy scope.
 
-A scheduler considers:
+## 136. Policy Propagation
 
-```text
-priority
-deadline
-GPU requirement
-estimated duration
-memory
-interactive latency
-```
+Agents, Artifact Studio, retrieval workflows, and background jobs MUST
+preserve the effective access/policy context when invoking Model Fabric.
 
----
+## 137. Output Trust
 
-# 119. Prevent Training Starvation
+Model output MUST be treated as untrusted data until validated by the
+consuming subsystem.
 
-Fine-tuning should not monopolize the only GPU when interactive users are active unless explicitly configured.
+------------------------------------------------------------------------
 
----
+# Part XXXVI --- Model Fabric API
 
-# Part XXXVII — Voice Interaction Pipeline
+## 138. High-Level Service
 
-# 120. End-to-End Voice
-
-```text
-Microphone
-   ↓
-VAD
-   ↓
-Streaming ASR
-   ↓
-Transcript
-   ↓
-Task Router
-   ↓
-Direct / Agent / Swarm
-   ↓
-Context Assembly
-   ↓
-LLM
-   ↓
-Response Text
-   ↓
-Streaming TTS
-   ↓
-Speaker
-```
-
----
-
-# 121. Interruption
-
-Future voice interaction SHOULD support:
-
-```text
-barge-in
-cancel generation
-cancel TTS
-resume conversation
-```
-
----
-
-# Part XXXVIII — Multimodal Conversation
-
-# 122. Multimodal Request
-
-A user may combine:
-
-```text
-voice
-text
-selected document
-image
-active artifact
-video frame
-```
-
-into one request.
-
-The Model Fabric exposes modality compatibility so the Task Router/Context Assembly can decide whether to:
-
-```text
-send directly to multimodal model
-```
-
-or:
-
-```text
-preprocess modalities into semantic intermediate representations
-```
-
----
-
-# Part XXXIX — Model Security
-
-# 123. Model Security Profile
-
-```rust
-pub struct ModelSecurityProfile {
-    pub locality: ModelLocality,
-    pub provider: Option<String>,
-    pub sends_data_external: bool,
-    pub allowed_classifications: Vec<SecurityClassification>,
-}
-```
-
----
-
-# 124. External Provider
-
-Before any external invocation:
-
-```text
-AccessContext
-   ↓
-Organization Policy
-   ↓
-Project Classification
-   ↓
-Input Classification
-   ↓
-Provider Policy
-   ↓
-Allow / Deny
-```
-
----
-
-# 125. Secrets
-
-Provider API keys are resolved by the Secret Store at execution time.
-
-They never enter:
-
-```text
-prompt
-agent memory
-USDM
-SearchDocument
-```
-
----
-
-# 126. Model Output Is Untrusted
-
-Model output is data.
-
-It does not gain security authority because it came from a trusted local model.
-
----
-
-# Part XL — Model Artifact Storage
-
-# 127. ModelArtifactReference
-
-```rust
-pub struct ModelArtifactReference {
-    pub repository_uri: UsdmUri,
-    pub digest: String,
-    pub format: ModelArtifactFormat,
-}
-```
-
----
-
-# 128. Model Formats
-
-```rust
-pub enum ModelArtifactFormat {
-    Safetensors,
-    Gguf,
-    Onnx,
-    TensorRt,
-    PyTorch,
-    Custom(String),
-}
-```
-
----
-
-# 129. Large Model Storage
-
-Model files should use Repository/Object Store infrastructure but may be excluded from normal project semantic search.
-
----
-
-# Part XLI — Model MCP
-
-# 130. Model Fabric Is Primarily a Native Platform Service
-
-Core inference SHOULD use direct internal service interfaces rather than requiring MCP for every token-generation call.
-
----
-
-# 131. Model MCP
-
-MCP MAY expose selected Model Fabric operations to agents or external BrahmiOS-compatible tools.
-
-Examples:
-
-```text
-model.list_capabilities
-model.infer
-model.embed
-model.rerank
-model.evaluate
-model.training.status
-```
-
-High-frequency internal inference should avoid unnecessary protocol overhead.
-
----
-
-# Part XLII — API Examples
-
-# 132. Reasoning Request
-
-```json
-{
-  "task": {
-    "capability": "Reasoning",
-    "profile": "High"
-  },
-  "requirements": {
-    "locality": "LocalPreferred",
-    "context_tokens_required": 18000,
-    "structured_output_required": true
-  },
-  "inputs": [
-    {
-      "type": "Text",
-      "value": "Evaluate the proposal against the technical requirements."
-    }
-  ],
-  "output": {
-    "type": "JsonSchema",
-    "schema": {
-      "type": "object",
-      "required": ["status", "findings"]
-    }
-  }
-}
-```
-
----
-
-# 133. Embedding Request
-
-```json
-{
-  "task": {
-    "capability": "Embedding",
-    "profile": "Document"
-  },
-  "inputs": [
-    {
-      "type": "Text",
-      "value": "Autonomous incident verification using drone-based aerial response."
-    }
-  ]
-}
-```
-
----
-
-# 134. Vision Request
-
-```json
-{
-  "task": {
-    "capability": "VisionUnderstanding",
-    "profile": "Document"
-  },
-  "inputs": [
-    {
-      "type": "Image",
-      "uri": "usdm://org-001/project-001/image/01JXYZ"
-    }
-  ],
-  "output": {
-    "type": "Json"
-  }
-}
-```
-
----
-
-# Part XLIII — Model Fabric Service
-
-# 135. Service Contract
-
-```rust
+``` rust
 #[async_trait]
-pub trait ModelFabricService: Send + Sync {
+pub trait ModelFabric: Send + Sync {
     async fn infer(
         &self,
         request: ModelRequest,
     ) -> Result<ModelResponse, ModelError>;
 
-    async fn stream(
+    async fn infer_stream(
         &self,
         request: ModelRequest,
     ) -> Result<ModelStream, ModelError>;
 
-    async fn register(
+    async fn resolve_plan(
         &self,
-        descriptor: ModelDescriptor,
-    ) -> Result<ModelDescriptor, ModelError>;
+        request: &ModelRequest,
+    ) -> Result<ModelExecutionPlan, ModelError>;
 
-    async fn evaluate(
+    async fn capabilities(
         &self,
-        request: EvaluationRequest,
-    ) -> Result<EvaluationRun, ModelError>;
+        context: &AccessContext,
+    ) -> Result<EffectiveCapabilities, ModelError>;
 
     async fn list_models(
         &self,
@@ -2405,19 +2095,22 @@ pub trait ModelFabricService: Send + Sync {
 }
 ```
 
----
+------------------------------------------------------------------------
 
-# Part XLIV — Recommended Rust Crate Layout
+# Part XXXVII --- Recommended Rust Crate Layout
 
-# 136. Crates
+## 139. Crates
 
-```text
+``` text
 crates/
 ├── model-core/
 │   ├── model.rs
 │   ├── capability.rs
 │   ├── request.rs
 │   ├── response.rs
+│   ├── profile.rs
+│   ├── policy.rs
+│   ├── execution_plan.rs
 │   ├── lifecycle.rs
 │   └── errors.rs
 │
@@ -2426,6 +2119,13 @@ crates/
 │   ├── descriptor.rs
 │   ├── artifact.rs
 │   └── persistence.rs
+│
+├── model-policy/
+│   ├── organization.rs
+│   ├── project.rs
+│   ├── user_preferences.rs
+│   ├── resolver.rs
+│   └── decisions.rs
 │
 ├── model-router/
 │   ├── router.rs
@@ -2440,6 +2140,11 @@ crates/
 │   ├── scheduler.rs
 │   ├── device.rs
 │   └── cache.rs
+│
+├── model-capability-registry/
+│   ├── registry.rs
+│   ├── discovery.rs
+│   └── health.rs
 │
 ├── model-runtime-candle/
 ├── model-runtime-llamacpp/
@@ -2474,317 +2179,284 @@ crates/
     └── schemas.rs
 ```
 
----
+The crate layout represents code ownership boundaries, not mandatory
+microservices.
 
-# Part XLV — Suggested Initial Runtime Strategy
+------------------------------------------------------------------------
 
-# 137. Control Plane
+# Part XXXVIII --- Initial Runtime Strategy
+
+## 140. Control Plane
 
 Rust owns:
 
-```text
-registry
-routing
-policy
-authorization
-resource management
-request contracts
-telemetry
-evaluation orchestration
-training orchestration
-```
+-   registry;
+-   profile/policy resolution;
+-   routing;
+-   authorization;
+-   resource management;
+-   request contracts;
+-   execution-plan creation;
+-   capability registry;
+-   telemetry;
+-   evaluation orchestration;
+-   training orchestration.
 
----
+## 141. Inference Plane
 
-# 138. Inference Plane
+A pragmatic initial implementation may combine:
 
-Use interchangeable adapters.
-
-A pragmatic v1 may combine:
-
-```text
+``` text
 Rust Model Fabric
     │
-    ├── llama.cpp / Ollama-compatible local LLM
+    ├── local LLM runtime
     ├── local embedding runtime
+    ├── local reranker
     ├── local ASR
     ├── local TTS
     ├── vision runtime
-    └── optional external generation providers
+    ├── image runtime
+    └── optional approved external providers
 ```
 
----
+## 142. Training Plane
 
-# 139. Training Plane
-
-Do not force all training into Rust.
-
-Use:
-
-```text
-Rust orchestration
-     ↓
-Python ML worker where ecosystem maturity matters
-     ↓
-versioned model/adapter artifact
-     ↓
+``` text
+Rust Orchestration
+      ↓
+Specialized ML Worker
+      ↓
+Versioned Model / Adapter Artifact
+      ↓
+Evaluation
+      ↓
 Rust Model Registry
 ```
 
-This preserves BrahmiOS's Rust-first architecture without sacrificing access to the mature ML training ecosystem.
+------------------------------------------------------------------------
 
----
+# Part XXXIX --- End-to-End Scenarios
 
-# Part XLVI — End-to-End Scenarios
+## 143. Deterministic Summary
 
-# 140. Deterministic Summary
-
-User:
-
-```text
-"Summarize this PDF."
-```
-
-Flow:
-
-```text
-Task Router → Single Agent or Direct LLM
-Context Assembly
-Model Request: Summarization.Fast
+``` text
+User: "Summarize this PDF."
+      ↓
+Task Router
+      ↓
+Summarization.Fast
+      ↓
+Profile / Policy Resolver
+      ↓
 Model Router
-Small local LLM
+      ↓
+Small permitted local LLM
+      ↓
 Streaming response
 ```
 
-No swarm is necessary.
+No swarm is required.
 
----
+## 144. Complex Proposal Analysis
 
-# 141. Complex Proposal Analysis
-
-```text
+``` text
 User Request
    ↓
 Swarm Coordinator
    ↓
-Research Agent
-Technical Agent
-Validation Agent
+Research Agent / Technical Agent / Validation Agent
    ↓
-Each requests Reasoning/Summarization capabilities
+Each requests capability, not model brand
    ↓
-Model Fabric independently routes each request
+Model Fabric independently resolves each request
+   ↓
+Different agents MAY use different models
 ```
 
-Different agents may use different models.
+## 145. Repository Ingestion
 
----
-
-# 142. Repository Ingestion
-
-```text
+``` text
 Document
    ↓
 Parser
    ↓
-Text
+USDM
+   ↓
+SearchDocument
    ↓
 Embedding Model
-   ↓
-SearchDocument vectors
    ↓
 Qdrant
 ```
 
-Images may separately use:
+Images MAY separately use vision, detection, OCR, and image embeddings.
 
-```text
-Vision Model
-Object Detector
-Image Embedding Model
-```
+## 146. Voice Interaction
 
----
-
-# 143. Voice Interaction
-
-```text
+``` text
 Speech
  ↓
-ASR.Fast
+ASR.RealTime
  ↓
 Task Router
  ↓
-LLM
+Reasoning / Chat
  ↓
 TTS.Interactive
 ```
 
----
+## 147. Artifact Creation
 
-# 144. Artifact Creation
-
-```text
+``` text
 Artifact Studio
    ↓
-Content generation → Language Model
-Image requirement → Image Model
-Narration → TTS Model
-Short scene → Video Model
+Content → Language Model
+Images  → Image Model
+Voice   → TTS Model
+Video   → Video Model
    ↓
 Artifact Compiler
    ↓
-USDM / Repository
+Repository / USDM / Lineage
 ```
 
----
+## 148. User Preference Conflict
 
-# 145. Fine-Tune a Retrieval Model
+``` text
+User:
+    Preferred = ExternalModelX
 
-```text
-User feedback + evaluation dataset
-     ↓
-Dataset Version
-     ↓
-Embedding Fine-Tune Job
-     ↓
-Candidate Embedding Model
-     ↓
-Retrieval Evaluation
-     ↓
-Production Promotion
-     ↓
-Controlled Re-index
+Project:
+    LocalOnly
+
+Resolution:
+    Preference rejected
+       ↓
+    Approved local capability selected
+       ↓
+    Policy decision recorded
 ```
 
----
+## 149. Capability Unavailable
 
-# Part XLVII — Failure Handling
+``` text
+User:
+    "Generate a short video."
 
-# 146. Out of Memory
+Server:
+    video_generation = Unavailable
 
-```text
+Policy:
+    external providers = prohibited
+
+Result:
+    Explicit capability-unavailable response
+```
+
+BrahmiOS MUST NOT pretend the capability exists or silently violate
+policy.
+
+------------------------------------------------------------------------
+
+# Part XL --- Failure Handling
+
+## 150. Out of Memory
+
+``` text
 preferred model load fails
    ↓
 Resource Manager
    ↓
-evict safe model?
+safe eviction possible?
    ├── yes → retry
    └── no
         ↓
-fallback candidate
+permitted fallback
 ```
 
----
+## 151. External Provider Failure
 
-# 147. External Provider Failure
+Retry and fallback MUST remain within the resolved policy boundary.
 
-```text
-provider timeout
-   ↓
-retry policy
-   ↓
-permitted fallback?
-   ↓
-local/alternate provider
-```
+## 152. Structured Output Failure
 
----
+Bounded repair MAY occur. Repeated failure returns an explicit
+validation error.
 
-# 148. Structured Output Failure
+## 153. Runtime Crash
 
-The Model Fabric may perform bounded repair/retry.
+Runtime process failure SHOULD be isolated from the BrahmiOS control
+plane.
 
-Repeated failure returns an explicit validation error to the Agent Fabric.
+## 154. Policy Resolution Failure
 
----
+If effective policy cannot be safely resolved, inference MUST fail
+closed rather than infer a permissive policy.
 
-# 149. Model Crash
+------------------------------------------------------------------------
 
-Runtime process failure should not crash the BrahmiOS control plane.
+# Part XLI --- Evaluation Metrics
 
-Runtime adapters SHOULD isolate failure where practical.
+## 155. LLM Metrics
 
----
+-   task accuracy;
+-   factuality;
+-   structured-output validity;
+-   hallucination rate;
+-   latency;
+-   TTFT;
+-   tokens/sec;
+-   memory.
 
-# Part XLVIII — Evaluation Metrics
+## 156. Retrieval Metrics
 
-# 150. LLM Metrics
+-   Recall@K;
+-   Precision@K;
+-   MRR;
+-   nDCG;
+-   answer evidence coverage.
 
-```text
-task accuracy
-factuality
-structured-output validity
-hallucination rate
-latency
-TTFT
-tokens/sec
-memory
-```
+## 157. Embedding Metrics
 
----
+Embedding evaluation SHOULD use real BrahmiOS retrieval tasks in
+addition to generic benchmarks.
 
-# 151. Retrieval Metrics
+## 158. Speech Metrics
 
-```text
-Recall@K
-Precision@K
-MRR
-nDCG
-answer evidence coverage
-```
+ASR: WER, latency, real-time factor, domain terminology accuracy.\
+TTS: intelligibility, latency, voice consistency, pronunciation
+accuracy.
 
----
+## 159. Vision Metrics
 
-# 152. Embedding Metrics
+-   classification accuracy;
+-   localization quality;
+-   object-detection precision/recall;
+-   document extraction quality.
 
-Evaluate using actual BrahmiOS retrieval tasks rather than generic benchmarks alone.
+## 160. Routing Metrics
 
----
+Version 1.1 SHOULD additionally measure:
 
-# 153. ASR Metrics
+-   user preference honored rate;
+-   policy override rate;
+-   capability-unavailable rate;
+-   fallback rate by reason;
+-   route quality by profile;
+-   resource-induced downgrade rate.
 
-```text
-WER
-latency
-real-time factor
-domain terminology accuracy
-```
+------------------------------------------------------------------------
 
----
+# Part XLII --- Model Governance
 
-# 154. TTS Metrics
+## 161. Production Model Set
 
-```text
-intelligibility
-latency
-voice consistency
-pronunciation accuracy
-```
+The active production set SHOULD be explicit through stable logical
+aliases such as:
 
----
-
-# 155. Vision Metrics
-
-```text
-classification accuracy
-localization quality
-object detection precision/recall
-document extraction quality
-```
-
----
-
-# Part XLIX — Model Governance
-
-# 156. Production Model Set
-
-The active production set should be explicit.
-
-Example:
-
-```text
+``` text
 reasoning.default
+reasoning.high
 summarization.fast
 embedding.document
 embedding.query
@@ -2792,231 +2464,261 @@ reranker.default
 vision.document
 asr.interactive
 tts.interactive
+tts.artifact
 image.default
+video.default
 ```
 
 Each alias resolves to a versioned model.
 
----
+## 162. Change Control
 
-# 157. Alias Resolution
+Changing a production alias MUST create an auditable lifecycle event.
 
-```rust
-pub struct ModelAlias {
-    pub alias: String,
-    pub model: ModelVersionReference,
-}
-```
+## 163. Model Profile Governance
 
----
+Organization and project Model Profiles SHOULD be versioned when used in
+production workflows.
 
-# 158. Change Control
+## 164. Policy Change Audit
 
-Changing a production alias creates a model lifecycle Event and audit record.
+Changes to external-provider permission, locality, allowed model sets,
+or training permission SHOULD be auditable.
 
----
+------------------------------------------------------------------------
 
-# Part L — Conformance Requirements
+# Part XLIII --- Conformance Requirements
 
-# 159. Core Requirements
+## 165. Core Requirements
 
 A conforming Model Fabric MUST:
 
-1. provide capability-based model invocation;
-2. separate application logic from provider/runtime implementation;
-3. maintain a model registry;
-4. version executable model variants;
-5. support local model execution;
-6. expose model context/resource profiles;
-7. enforce locality/security before routing;
-8. provide fallback without violating policy;
-9. normalize model responses;
-10. record executed model identity.
+1.  provide capability-based invocation;
+2.  separate application logic from provider/runtime implementation;
+3.  maintain a model registry;
+4.  version executable model variants;
+5.  support local execution;
+6.  expose model context/resource profiles;
+7.  enforce security/locality before routing;
+8.  provide policy-safe fallback;
+9.  normalize model responses;
+10. record executed model identity;
+11. support Model Profiles;
+12. distinguish user preference from execution authority;
+13. resolve organization/project/user/task inputs before routing;
+14. produce a ModelExecutionPlan for production inference;
+15. expose effective platform capabilities.
 
----
+## 166. Preference Requirements
 
-# 160. Retrieval Requirements
+-   **MF-PREF-001:** BrahmiOS MUST support user-level model behavior
+    preferences.
+-   **MF-PREF-002:** User preferences MUST NOT override
+    organization/project security policy.
+-   **MF-PREF-003:** `Auto` SHOULD be the default model preference.
+-   **MF-PREF-004:** Runtime infrastructure parameters SHOULD remain
+    hidden from ordinary users.
+
+## 167. Profile Requirements
+
+-   **MF-PROFILE-001:** Projects MAY define a Model Profile.
+-   **MF-PROFILE-002:** Organizations MUST be able to define a default
+    Model Profile.
+-   **MF-PROFILE-003:** Profiles SHOULD be versionable.
+-   **MF-PROFILE-004:** Profile changes MUST NOT bypass hard policy.
+
+## 168. Policy Requirements
+
+-   **MF-POLICY-001:** Organization policy MUST be evaluated before
+    candidate ranking.
+-   **MF-POLICY-002:** Project policy MAY narrow organization
+    permissions.
+-   **MF-POLICY-003:** Policy resolution MUST fail closed when required
+    security state is ambiguous.
+-   **MF-POLICY-004:** External execution MUST require effective policy
+    permission.
+
+## 169. Resolution Requirements
+
+-   **MF-RESOLVE-001:** Model Fabric MUST resolve platform defaults,
+    organization policy, project profile, user preferences, and task
+    requirements before routing.
+-   **MF-RESOLVE-002:** Material preference rejection SHOULD produce an
+    explainable resolution reason.
+-   **MF-RESOLVE-003:** Task capability requirements MUST override
+    incompatible user model preferences.
+
+## 170. Execution Requirements
+
+-   **MF-EXEC-001:** Production inference MUST generate or persist
+    sufficient information to reconstruct the ModelExecutionPlan.
+-   **MF-EXEC-002:** Execution plans MUST identify model/version and
+    runtime.
+-   **MF-EXEC-003:** Execution plans SHOULD identify policy decisions
+    and resolution reasons.
+-   **MF-EXEC-004:** Runtime-specific placement MUST remain governed by
+    Model Fabric.
+
+## 171. Capability Registry Requirements
+
+-   **MF-CAPREG-001:** Every BrahmiOS server MUST expose its effective
+    AI capabilities.
+-   **MF-CAPREG-002:** Capability state MUST reflect models, runtime
+    health, policy, and hardware.
+-   **MF-CAPREG-003:** Unavailable capabilities MUST be reported
+    explicitly.
+-   **MF-CAPREG-004:** The UI and Agent Fabric SHOULD consume the
+    registry rather than assume static capability availability.
+
+## 172. Retrieval Requirements
 
 A conforming implementation MUST:
 
-1. treat embedding as a versioned Model Fabric capability;
-2. record embedding model identity on vectors;
-3. support controlled embedding migration;
-4. support reranking independently of vector retrieval.
+1.  treat embedding as a versioned Model Fabric capability;
+2.  record embedding identity on vectors;
+3.  support controlled embedding migration;
+4.  support reranking independently of vector retrieval.
 
----
+## 173. Multimodal Requirements
 
-# 161. Multimodal Requirements
+The architecture MUST support extensible capabilities for text, vision,
+audio, image generation/editing, video understanding, and video
+generation even if some are unavailable in a particular deployment.
 
-The architecture MUST support extensible model capabilities for:
-
-```text
-text
-vision
-audio
-image generation
-video understanding
-video generation
-```
-
-even when some are external or unavailable in the initial deployment.
-
----
-
-# 162. Training Requirements
+## 174. Training Requirements
 
 The architecture MUST:
 
-1. support versioned training datasets;
-2. support adapters/fine-tuning;
-3. separate training orchestration from training runtime;
-4. evaluate candidates before production promotion;
-5. preserve model provenance.
+1.  support versioned training datasets;
+2.  support adapters/fine-tuning;
+3.  separate orchestration from training runtime;
+4.  evaluate candidates before production;
+5.  preserve provenance.
 
----
+## 175. Security Requirements
 
-# 163. Security Requirements
+Model Fabric MUST:
 
-The Model Fabric MUST:
+1.  receive or derive `AccessContext`;
+2.  enforce locality;
+3.  prevent restricted data from reaching unauthorized providers;
+4.  resolve secrets outside prompts;
+5.  treat model output as untrusted;
+6.  audit production model changes where required;
+7.  prevent user preferences from broadening effective permissions.
 
-1. receive AccessContext;
-2. enforce LocalityPolicy;
-3. prevent restricted data from reaching unauthorized external models;
-4. resolve secrets outside prompts;
-5. treat model output as untrusted data;
-6. audit production model changes and external execution where required.
+------------------------------------------------------------------------
 
----
+# Part XLIV --- Architecture Decisions
 
-# Part LI — Architecture Decisions
+## 176. ADR-MF-001 --- Capability-First Model Invocation
 
-# 164. ADR-MF-001 — Capability-First Model Invocation
+**Decision:** Services request capabilities rather than hard-coded model
+names.\
+**Reason:** Model technology changes faster than application contracts.
 
-**Decision:** BrahmiOS services request capabilities rather than hard-coded model names.
+## 177. ADR-MF-002 --- Agent Fabric and Model Fabric Are Separate
 
-**Reason:** Models will change faster than application contracts.
-
----
-
-# 165. ADR-MF-002 — Agent Fabric and Model Fabric Are Separate
-
-**Decision:** Agents decide cognitive strategy; Model Fabric selects/executes models.
-
+**Decision:** Agents decide cognitive strategy; Model Fabric selects and
+executes models.\
 **Reason:** Agent topology and model lifecycle are independent concerns.
 
----
+## 178. ADR-MF-003 --- Local-First, Policy-Governed External Execution
 
-# 166. ADR-MF-003 — Local-First, Not Local-Only by Architecture
+**Decision:** Local execution is preferred; external execution is
+permitted only by effective policy.\
+**Reason:** BrahmiOS is designed for private enterprise deployment
+without preventing controlled use of external intelligence.
 
-**Decision:** Locality is policy-driven.
+## 179. ADR-MF-004 --- Model Preference Is Not Authority
 
-**Reason:** On-prem operation is primary, while specialized cloud capabilities may be useful when explicitly permitted.
+**Decision:** User preferences influence routing but cannot override
+organization/project policy or task requirements.\
+**Reason:** Usability and personalization must not weaken governance.
 
----
+## 180. ADR-MF-005 --- Model Profiles Are First-Class
 
-# 167. ADR-MF-004 — Rust Owns the Control Plane
+**Decision:** Reusable model behavior profiles are explicit platform
+objects.\
+**Reason:** Enterprise deployments need consistent behavior without
+hard-coding model brands.
 
-**Decision:** Registry, routing, policy, resource management, telemetry, and orchestration are Rust-first.
+## 181. ADR-MF-006 --- Execution Plans Are Explicit
 
-**Reason:** These are stable platform responsibilities well suited to BrahmiOS's Rust architecture.
+**Decision:** Model Fabric resolves requests into explicit execution
+plans.\
+**Reason:** Reproducibility, policy explainability, resource management,
+and troubleshooting require more than a selected model name.
 
----
+## 182. ADR-MF-007 --- Server Capability Is Discovered
 
-# 168. ADR-MF-005 — Python May Remain in the ML Execution/Training Plane
+**Decision:** Effective AI capabilities are dynamically derived.\
+**Reason:** BrahmiOS deployments vary in hardware, models, runtime
+health, and policy.
 
-**Decision:** Mature Python/CUDA tooling may run behind typed Rust interfaces.
+## 183. ADR-MF-008 --- Runtime Parameters Are Platform-Owned
 
-**Reason:** Rewriting the entire ML ecosystem in Rust would add risk without improving BrahmiOS's architectural differentiation.
+**Decision:** GPU placement, quantization loading, KV-cache
+configuration, and similar runtime parameters remain under Model Fabric
+control.\
+**Reason:** End-user preferences should describe intent, not
+infrastructure.
 
----
+## 184. ADR-MF-009 --- Context Assembly Owns Token Budgeting
 
-# 169. ADR-MF-006 — Embeddings Are Model Assets
+**Decision:** Knowledge & Memory Fabric owns context construction; Model
+Fabric exposes context/tokenizer limits.\
+**Reason:** Context policy and model execution are related but separate
+concerns.
 
-**Decision:** Embedding generation belongs to Model Fabric, not Qdrant.
+## 185. ADR-MF-010 --- Embeddings Are Versioned Model Assets
 
-**Reason:** Embedding versioning, training, evaluation, and migration are model lifecycle concerns.
+**Decision:** Embedding identity is preserved with persisted vectors.\
+**Reason:** Retrieval correctness depends on embedding compatibility.
 
----
+## 186. ADR-MF-011 --- Production Uses Stable Aliases
 
-# 170. ADR-MF-007 — Reranking Is Independent
+**Decision:** Logical capability aliases resolve to versioned production
+models.\
+**Reason:** Models can be promoted or rolled back without changing
+consuming code.
 
-**Decision:** Reranking is modeled as a separate capability.
+## 187. ADR-MF-012 --- Detection Technology Is Replaceable
 
-**Reason:** Retrieval quality should not be constrained to vector similarity alone.
+**Decision:** Detector output is normalized into USDM localization
+structures.\
+**Reason:** DETR or any future detector is an implementation choice, not
+a semantic dependency.
 
----
+## 188. ADR-MF-013 --- Voice Has Interactive and Artifact Profiles
 
-# 171. ADR-MF-008 — Model Limits Feed Context Budgeting
-
-**Decision:** Model Fabric exposes tokenizer/context/multimodal cost profiles to Context Assembly.
-
-**Reason:** Token budgeting must be model-aware.
-
----
-
-# 172. ADR-MF-009 — Quantized Variants Are Versioned Executables
-
-**Decision:** Quantization is part of executable model identity.
-
-**Reason:** It changes hardware requirements and may change quality.
-
----
-
-# 173. ADR-MF-010 — Fine-Tuning Produces Candidate Assets, Not Automatic Production Models
-
-**Decision:** Training output enters evaluation and promotion lifecycle.
-
-**Reason:** Completion of training is not proof of improvement.
-
----
-
-# 174. ADR-MF-011 — Production Uses Aliases
-
-**Decision:** Platform capabilities resolve stable aliases to versioned production models.
-
-**Reason:** Models can be promoted/rolled back without changing consuming code.
-
----
-
-# 175. ADR-MF-012 — Video Is Preprocessed Semantically for Understanding
-
-**Decision:** Video understanding primarily uses scenes, keyframes, transcript, and selected visual analysis.
-
-**Reason:** Feeding entire video directly to a model is expensive and unnecessary for many project queries.
-
----
-
-# 176. ADR-MF-013 — DETR Is an Implementation Choice, Not a USDM Dependency
-
-**Decision:** Detection output is normalized into USDM localization structures.
-
-**Reason:** Detector technology will evolve.
-
----
-
-# 177. ADR-MF-014 — Voice Has Interactive and Artifact Profiles
-
-**Decision:** Real-time voice and high-quality narration may route to different models.
-
+**Decision:** Real-time voice and high-quality narration may use
+different models.\
 **Reason:** Their latency and quality objectives differ.
 
----
+## 189. ADR-MF-014 --- Model Fabric Is a Native Service First
 
-# 178. ADR-MF-015 — Model Fabric Is a Native Service First
+**Decision:** High-frequency internal inference does not require MCP.\
+**Reason:** MCP is an integration/tool protocol; inference is a core
+platform service.
 
-**Decision:** Internal high-frequency model execution does not require MCP.
+## 190. ADR-MF-015 --- Rust Owns the Control Plane, Not Necessarily Every Kernel
 
-**Reason:** MCP is an integration/tool protocol; inference is a core platform service.
+**Decision:** Registry, routing, policy, scheduling, and governance are
+Rust-first; specialized inference/training may use external workers.\
+**Reason:** Preserve platform coherence without sacrificing mature ML
+ecosystems.
 
----
+------------------------------------------------------------------------
 
-# Part LII — Initial BrahmiOS Model Portfolio
+# Part XLV --- Initial BrahmiOS Model Portfolio
 
-# 179. Logical Portfolio
+## 191. Logical Portfolio
 
-The initial deployment should define logical slots rather than prematurely lock model brands:
+The initial deployment SHOULD define logical slots rather than
+prematurely locking model brands:
 
-```text
+``` text
 LLM_FAST
 LLM_REASONING
 LLM_MULTIMODAL
@@ -3030,353 +2732,284 @@ TTS_INTERACTIVE
 TTS_ARTIFACT
 IMAGE_GENERATOR
 IMAGE_EDITOR
+VIDEO_UNDERSTANDING
 VIDEO_GENERATOR
 ```
 
----
+## 192. Why Logical Slots
 
-# 180. Why Logical Slots
+Logical slots allow implementation and benchmarking to proceed
+independently. Production aliases can later point to whichever evaluated
+models best satisfy each workload.
 
-This allows development to proceed while benchmark results determine the actual production model for each workload.
+## 193. Initial Resource Strategy
 
----
+Development workstation:
 
-# 181. Initial Resource Strategy
-
-On the current workstation:
-
-```text
-Keep:
-    embedding model warm when practical
-    ASR available for interactive use
+``` text
+Keep warm where practical:
+    embedding
+    lightweight ASR
 
 Load on demand:
-    large reasoning model
-    multimodal model
+    reasoning LLM
+    multimodal LLM
     image generator
 
-Queue / external when permitted:
+Queue / disable / external when policy permits:
     expensive video generation
-    large fine-tuning jobs
+    large training jobs
 ```
 
----
+Enterprise server resource strategy is discovered dynamically and MUST
+NOT assume the development workstation profile.
 
-# Part LIII — Consolidated Architecture
+------------------------------------------------------------------------
 
-# 182. Model Fabric Architecture
+# Part XLVI --- Consolidated Architecture
 
-```text
-                     BRAHMIOS COGNITIVE SERVICES
-                                  │
-            ┌─────────────────────┼─────────────────────┐
-            ▼                     ▼                     ▼
-        Direct Path           Agent Fabric        Artifact Studio
-            │                     │                     │
-            └─────────────────────┼─────────────────────┘
-                                  ▼
-                             Model Request
-                                  │
-                                  ▼
-                           MODEL FABRIC API
+## 194. Model Fabric Architecture
+
+``` text
+                       BRAHMIOS COGNITIVE SERVICES
                                   │
              ┌────────────────────┼────────────────────┐
              ▼                    ▼                    ▼
-        Model Registry        Model Router       Policy Engine
+         Direct Path         Agent Fabric        Artifact Studio
+             │                    │                    │
+             └────────────────────┼────────────────────┘
+                                  ▼
+                             Model Request
+                                  │
+                   ┌──────────────┼──────────────┐
+                   ▼              ▼              ▼
+              Org Policy     Project Profile   User Preference
+                   │              │              │
+                   └──────────────┼──────────────┘
+                                  ▼
+                       PROFILE / POLICY RESOLVER
+                                  │
+                                  ▼
+                         ResolvedModelProfile
+                                  │
+             ┌────────────────────┼────────────────────┐
+             ▼                    ▼                    ▼
+        Model Registry       Model Router       Capability Registry
              │                    │                    │
              └────────────────────┼────────────────────┘
                                   ▼
                          Resource / Scheduler
                                   │
-         ┌────────────────────────┼─────────────────────────┐
-         ▼                        ▼                         ▼
-   Language Runtime        Multimodal Runtime        External Adapter
-         │                        │                         │
-    ┌────┼────┐            ┌──────┼──────┐           Provider APIs
-    ▼    ▼    ▼            ▼      ▼      ▼
-   LLM Embed Rerank       Vision  ASR   Media
+                                  ▼
+                         ModelExecutionPlan
+                                  │
+              ┌───────────────────┼───────────────────┐
+              ▼                   ▼                   ▼
+       Language Runtime     Multimodal Runtime    External Adapter
+              │                   │                   │
+         ┌────┼────┐         ┌────┼─────┐        Provider APIs
+         ▼    ▼    ▼         ▼    ▼     ▼
+        LLM Embed Rerank   Vision ASR  Media
                                   │
                                   ▼
-                            Normalized Result
+                           Normalized Result
                                   │
                     ┌─────────────┼─────────────┐
                     ▼             ▼             ▼
-                 Telemetry     Evaluation     Provenance
+                 Telemetry     Evaluation    Provenance
 ```
 
----
+## 195. Model Lifecycle Architecture
 
-# 183. Model Lifecycle Architecture
-
-```text
-                     MODEL / ADAPTER SOURCE
-                              │
-                              ▼
-                           Registry
-                              │
-                              ▼
-                            Testing
-                              │
-                    ┌─────────┴─────────┐
-                    ▼                   ▼
-                Evaluation          Rejected
-                    │
-                    ▼
-                 Candidate
-                    │
-                    ▼
-              Promotion Policy
-                    │
-                    ▼
-                 Production
-                    │
-             ┌──────┴──────┐
-             ▼             ▼
-          Monitor        Rollback
-             │
-             ▼
-          Deprecated
+``` text
+MODEL / ADAPTER SOURCE
+          │
+          ▼
+       Registry
+          │
+          ▼
+        Testing
+          │
+    ┌─────┴─────┐
+    ▼           ▼
+Evaluation    Rejected
+    │
+    ▼
+ Candidate
+    │
+    ▼
+Promotion Policy
+    │
+    ▼
+ Production
+    │
+ ┌──┴──┐
+ ▼     ▼
+Monitor Rollback
+ │
+ ▼
+Deprecated
 ```
 
----
+## 196. Relationship to Other Volumes
 
-# 184. Relationship to Other Volumes
+**Volume I --- USDM**\
+Stores normalized semantic results and model provenance.
 
-```text
-Volume I — USDM
-    stores normalized semantic results and model provenance.
+**Volume II --- Knowledge Retrieval & Memory Fabric**\
+Uses embeddings/rerankers, assembles context, and performs token
+budgeting.
 
-Volume II — Knowledge & Memory
-    uses embeddings/rerankers and supplies context.
+**Volume III --- Agent Fabric, Swarm & MCP**\
+Requests cognitive capabilities and propagates access context.
 
-Volume III — Agent Fabric
-    requests cognitive capabilities.
+**Volume IV --- Artifact Studio**\
+Requests language, image, audio, and video generation and stores
+generated outputs with lineage.
 
-Volume IV — Artifact Studio
-    requests language/image/audio/video generation.
+**Volume V --- Workspace, Repository & Security**\
+Owns organization/project/user authority, authorization, security
+classification, and policy inputs.
 
-Volume V — Workspace & Security
-    supplies AccessContext, locality, authorization, and egress policy.
+**Volume VI --- Model Fabric**\
+Resolves desired behavior into permitted model execution.
 
-Volume VI — Model Fabric
-    resolves and executes the appropriate model.
-```
+**Volume VII --- Platform Runtime & Deployment**\
+Owns process/container lifecycle, server deployment, release packaging,
+infrastructure health, and operational runtime.
 
----
+------------------------------------------------------------------------
 
-# 185. Conclusion
+# Part XLVII --- Implementation Guidance
 
-The Model Fabric completes the BrahmiOS cognitive execution layer.
+## 197. First Vertical Slice
 
-The platform should not be designed as:
+The first Model Fabric implementation SHOULD support:
 
-```text
-BrahmiOS
-   ↓
-One LLM
-```
-
-Instead:
-
-```text
-BrahmiOS
-   ↓
-Cognitive Capability
-   ↓
-Model Fabric
-   ↓
-Best permitted model for the task
-```
-
-This distinction becomes increasingly important as BrahmiOS expands from document question-answering into:
-
-```text
-multimodal understanding
-agentic reasoning
-semantic retrieval
-artifact generation
-voice interaction
-image creation
-video creation
-custom embeddings
-domain fine-tuning
-specialized local intelligence
-```
-
-The Model Fabric therefore provides a stable contract over a rapidly changing model ecosystem.
-
-It allows BrahmiOS to remain:
-
-```text
-Rust-first
-local-first
-multimodal
-model-independent
-hardware-aware
-security-governed
-evaluation-driven
-```
-
-while still taking advantage of Python-based ML tooling, external model providers, new inference runtimes, new model families, and future hardware.
-
-The resulting platform path is:
-
-```text
-User / Artifact / Agent
-        ↓
+``` text
+Model Registry
+    ↓
+Organization Default Policy
+    ↓
+Project Locality
+    ↓
+User Preferences (Auto)
+    ↓
 Capability Request
-        ↓
-Security + Context Requirements
-        ↓
+    ↓
 Model Router
-        ↓
-Model / Adapter / Runtime
-        ↓
-Inference
-        ↓
-Normalized Result
-        ↓
-Evaluation + Telemetry + Provenance
-        ↓
-BrahmiOS
+    ↓
+Local LLM Runtime
+    ↓
+ModelExecutionPlan
+    ↓
+Streaming Response
+    ↓
+Telemetry
 ```
 
-This makes models replaceable components of the operating system rather than the operating system itself.
+This is sufficient to prove the v1.1 resolution architecture before
+implementing every modality.
 
----
+## 198. Recommended Implementation Sequence
 
-# Appendix A — Requirement Families
+1.  canonical model types;
+2.  registry;
+3.  runtime abstraction;
+4.  development hardware discovery;
+5.  organization policy;
+6.  project profile;
+7.  user preference;
+8.  profile resolver;
+9.  capability registry;
+10. router;
+11. execution plan;
+12. local LLM adapter;
+13. embeddings;
+14. reranker;
+15. vision;
+16. speech;
+17. image generation;
+18. video capabilities;
+19. training/evaluation expansion.
 
-```text
-MF-CORE-*       Core model contracts
-MF-REG-*        Model registry
-MF-ROUTE-*      Routing
-MF-RUNTIME-*    Runtime adapters
-MF-RESOURCE-*   GPU/CPU/resource management
-MF-CONTEXT-*    Context/token integration
-MF-LLM-*        Language models
-MF-EMBED-*      Embeddings
-MF-RERANK-*     Reranking
-MF-VISION-*     Vision
-MF-VIDEO-*      Video understanding
-MF-ASR-*        Speech recognition
-MF-TTS-*        Speech synthesis
-MF-IMAGE-*      Image generation/editing
-MF-VIDGEN-*     Video generation
-MF-ADAPTER-*    Model adapters
-MF-TRAIN-*      Fine-tuning
-MF-EVAL-*       Evaluation
-MF-PROMOTE-*    Promotion/rollback
-MF-OBS-*        Observability
-MF-SEC-*        Security/egress
-```
+## 199. Do Not Block the First Release
 
----
+The initial release MUST NOT be blocked by:
 
-# Appendix B — Example Model Descriptor
+-   multi-node GPU scheduling;
+-   every possible inference runtime;
+-   custom model training;
+-   local video generation;
+-   full A/B infrastructure;
+-   every cloud provider;
+-   sophisticated end-user parameter screens.
 
-```json
+Interfaces SHOULD support future expansion without requiring those
+features immediately.
+
+------------------------------------------------------------------------
+
+# Appendix A --- Example Organization Policy
+
+``` json
 {
-  "id": "local-reasoning-14b-q4",
-  "version": {
-    "revision": "2026-08-01",
-    "quantization": "Int4"
-  },
-  "family": "local-reasoning",
-  "display_name": "Local Reasoning 14B Q4",
-  "capabilities": [
-    {
-      "capability": "Reasoning",
-      "profiles": ["Default", "High"]
-    },
-    {
-      "capability": "StructuredGeneration",
-      "profiles": ["Default"]
-    }
+  "organization_id": "org-001",
+  "allowed_models": null,
+  "prohibited_models": [],
+  "external_models_allowed": true,
+  "approved_external_providers": [
+    "provider-approved-1"
   ],
-  "modality": "Text",
-  "resource_profile": {
-    "gpu_required": true
-  },
-  "context_profile": {
-    "max_context_tokens": 32768,
-    "max_output_tokens": 4096
-  },
-  "security_profile": {
-    "locality": "Local",
-    "sends_data_external": false
-  },
-  "lifecycle": "Production"
+  "maximum_context_tokens": 131072,
+  "maximum_output_tokens": 16384,
+  "training_allowed": false,
+  "custom_models_allowed": true,
+  "default_profile": "enterprise-balanced"
 }
 ```
 
----
+# Appendix B --- Example Restricted Project Profile
 
-# Appendix C — Example Production Aliases
-
-```json
+``` json
 {
-  "aliases": {
-    "reasoning.default": "local-reasoning-14b-q4@2026-08-01",
-    "summarization.fast": "local-general-8b-q4@2026-07-20",
-    "embedding.document": "embed-document-v1@1.0",
-    "reranker.default": "reranker-v1@1.0",
-    "asr.interactive": "asr-local-v1@1.0",
-    "tts.interactive": "tts-local-fast-v1@1.0"
-  }
+  "project_id": "project-dot-confidential",
+  "locality": "LocalOnly",
+  "preferred_reasoning_profile": "High",
+  "preferred_vision_profile": "Document",
+  "preferred_image_profile": "HighQuality",
+  "external_models_allowed": false,
+  "minimum_quality": 0.80,
+  "overrides": []
 }
 ```
 
----
+# Appendix C --- Example User Preferences
 
-# Appendix D — Example Evaluation Gate
-
-```json
+``` json
 {
-  "model": "embed-document-v2@2.0",
-  "promotion_policy": {
-    "required_suites": [
-      "brahmios-project-retrieval",
-      "drone-technical-retrieval"
-    ],
-    "minimum_metrics": {
-      "Recall@10": 0.92,
-      "MRR": 0.80
-    },
-    "require_human_approval": true
-  }
+  "model_preference": "Auto",
+  "reasoning": "High",
+  "creativity": "Conservative",
+  "response_length": "Detailed",
+  "quality": "BestAvailable",
+  "locality": "OrganizationDefault"
 }
 ```
 
----
+# Appendix D --- Example Routing Decision
 
-# Appendix E — Example Training Job
-
-```json
-{
-  "id": "train-embed-002",
-  "base_model": "embed-document-v1",
-  "dataset": "dataset-project-relevance-v3",
-  "method": "EmbeddingFineTune",
-  "hyperparameters": {
-    "epochs": 3,
-    "batch_size": 32,
-    "learning_rate": 0.00002
-  },
-  "status": "Running"
-}
-```
-
----
-
-# Appendix F — Example Routing Decision
-
-```json
+``` json
 {
   "request_id": "req-7721",
   "capability": "VisionUnderstanding",
+  "resolved_profile": {
+    "locality": "LocalOnly",
+    "quality": "Balanced"
+  },
   "selected": {
-    "model": "vision-local-v2",
+    "model": "vision.local.production",
+    "version": "2026.08",
     "runtime": "local-gpu"
   },
   "candidate_count": 4,
@@ -3386,11 +3019,100 @@ MF-SEC-*        Security/egress
     "resource": 1
   },
   "fallback": [
-    "vision-local-small-v1"
+    "vision.local.small"
+  ],
+  "policy_decisions": [
+    "external models excluded by project policy"
   ]
 }
 ```
 
----
+# Appendix E --- Example Capability Registry
 
-**End of Volume VI — Model Fabric Specification v1.0**
+``` json
+{
+  "node_id": "brahmi-node-01",
+  "hardware": {
+    "gpu_count": 1,
+    "system_ram_bytes": 34359738368
+  },
+  "capabilities": [
+    {
+      "name": "Reasoning",
+      "state": "Available",
+      "production_alias": "reasoning.default"
+    },
+    {
+      "name": "VisionUnderstanding",
+      "state": "Available",
+      "production_alias": "vision.document"
+    },
+    {
+      "name": "VideoGeneration",
+      "state": "Unavailable"
+    }
+  ]
+}
+```
+
+# Appendix F --- Summary of Version 1.1 Changes
+
+Version 1.1 retains the Version 1.0 Model Fabric architecture and adds:
+
+1.  explicit user model preferences;
+2.  organization model policy;
+3.  project model profiles;
+4.  policy/preference resolution precedence;
+5.  `ModelProfileResolver`;
+6.  `ResolvedModelProfile`;
+7.  `ModelExecutionPlan`;
+8.  server-level `PlatformCapabilityRegistry`;
+9.  development vs enterprise hardware profiles;
+10. explicit capability-unavailable behavior;
+11. expanded conformance requirements;
+12. additional ADRs governing preference, policy, execution, and server
+    capability.
+
+The architectural intent remains unchanged:
+
+> BrahmiOS requests intelligence by capability and executes it through
+> the best permitted, available, and resource-feasible model for the
+> task.
+
+------------------------------------------------------------------------
+
+# Conclusion
+
+The Model Fabric is the cognitive execution boundary of BrahmiOS.
+
+BrahmiOS should not be designed as:
+
+``` text
+BrahmiOS
+   ↓
+One LLM
+```
+
+It should be designed as:
+
+``` text
+BrahmiOS
+   ↓
+Cognitive Capability
+   ↓
+Organization / Project / User / Task Resolution
+   ↓
+Model Fabric
+   ↓
+Best Permitted + Available + Feasible Model
+   ↓
+Auditable Execution Plan
+```
+
+This architecture allows BrahmiOS to remain Rust-first, local-first,
+multimodal, model-independent, hardware-aware, security-governed,
+evaluation-driven, and enterprise-ready while continuing to benefit from
+new inference runtimes, model families, external providers, and future
+hardware.
+
+**End of Volume VI --- Model Fabric Specification v1.1**
