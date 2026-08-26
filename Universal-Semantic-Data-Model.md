@@ -1,11 +1,12 @@
-# BrahmiOS USDM v2 — Universal Semantic Data Model Specification
+# BrahmiOS USDM v3 — Universal Semantic Data Model Specification
 
 **Authoritative baseline:** GitHub Wiki — Universal Semantic Data Model v1.0 (2026-08-10)
 
 **Status:** Architecture Specification  
-**Version:** 2.0  
+**Version:** 3.0  
 **Project:** BrahmiOS  
-**Supersedes:** GitHub Wiki USDM v1.0 — Universal Semantic Document Model
+**Supersedes:** USDM v2 (Wiki-authoritative consolidated specification)
+**Historical baseline:** GitHub Wiki USDM v1.0
 **Consolidation basis:** v1 Wiki line-by-line review + Representation Registry + HF/PwC search lessons + BrahmiOS context/KV-cache architecture + candle-vllm implications  
 **Normative language:** MUST, MUST NOT, SHOULD, SHOULD NOT, MAY are used in the RFC sense.
 
@@ -3973,4 +3974,966 @@ https://github.com/EricLBuehler/candle-vllm
 
 ---
 
-**End of USDM v2 Specification**
+**End of USDM v3 Specification**
+
+
+---
+
+# Part XXI — USDM v3 Normative Refinements
+
+This Part is normative and supersedes any conflicting wording inherited from v2. It incorporates the architectural review following the v2 consolidation.
+
+## 86. Project Knowledge State Is Not Project Context
+
+When a new artifact is loaded into a Project, BrahmiOS MUST update the durable project knowledge state rather than continuously rewriting a monolithic project prompt.
+
+```rust
+pub struct ProjectKnowledgeState {
+    pub project_id: ProjectId,
+    pub generation: u64,
+
+    pub object_generation: u64,
+    pub entity_generation: u64,
+    pub knowledge_generation: u64,
+    pub relationship_generation: u64,
+    pub representation_generation: u64,
+    pub search_generation: u64,
+
+    pub object_count: u64,
+    pub changed_at: DateTime<Utc>,
+}
+```
+
+Typical flow:
+
+```text
+Project generation 143
+       │
+       ▼
+new artifact
+       │
+       ▼
+Object / Elements
+       │
+       ▼
+Representations
+       │
+       ▼
+Entity + Knowledge Object resolution
+       │
+       ▼
+Relationships / Lineage
+       │
+       ▼
+SearchDocuments published
+       │
+       ▼
+Project generation 144
+```
+
+A generation identifies a committed knowledge state. It is not itself an embedding generation, prompt, or KV-cache key.
+
+### 86.1 Why a giant continuously regenerated Project Context is prohibited
+
+A Project may eventually contain millions of Elements. Rewriting one large summary after every change:
+
+- loses evidence granularity;
+- creates summary drift;
+- causes coarse cache invalidation;
+- wastes inference;
+- mixes durable knowledge with model input.
+
+Therefore:
+
+```text
+ProjectKnowledgeState
+        │
+        ├── Objects / Elements
+        ├── Entities
+        ├── Knowledge Objects
+        ├── Relationships / Lineage
+        └── Representations / SearchDocuments
+                         │
+                         ▼
+                 query-time assembly
+                         │
+                         ▼
+                  ContextProjection
+```
+
+---
+
+## 87. ProjectProfile
+
+A Project MAY maintain a compact persistent orientation profile.
+
+```rust
+pub struct ProjectProfile {
+    pub project_id: ProjectId,
+
+    pub purpose: Option<String>,
+    pub scope: Vec<String>,
+
+    pub important_entities: Vec<EntityId>,
+    pub pinned_knowledge: Vec<KnowledgeObjectId>,
+
+    pub explicit_context: Vec<ProfileEntry>,
+    pub derived_synopsis: Option<DerivedProfileSynopsis>,
+
+    pub profile_version: u64,
+    pub based_on_project_generation: u64,
+
+    pub updated_at: DateTime<Utc>,
+}
+```
+
+Profile sources MUST be distinguishable:
+
+```rust
+pub enum ProfileEntrySource {
+    Explicit,
+    Pinned,
+    Derived,
+}
+```
+
+Authority order SHOULD be:
+
+```text
+Explicit user/project setting
+        >
+Pinned approved/frozen knowledge
+        >
+Derived machine synopsis
+```
+
+Artifact ingestion updates `ProjectKnowledgeState` after successful publication. A derived ProjectProfile synopsis MAY update asynchronously when material change policy is met.
+
+The ProjectProfile is orientation, not the complete knowledge base.
+
+---
+
+## 88. RepresentationFingerprint Is Processing Identity
+
+A Representation fingerprint MUST NOT claim semantic equivalence.
+
+It answers:
+
+> Has this exact source input already been processed using this exact RepresentationContract?
+
+```text
+representation_fingerprint =
+    HASH(
+        source_content_digest
+        + representation_contract_digest
+        + ordered_input_representation_digests
+    )
+```
+
+Example:
+
+```text
+Source:
+"Apollo performs AI processing locally on the device."
+
+source_digest = AAA123
+
+Embedding Contract E1
+  model/revision/prompt/dimensions/etc.
+       │
+       ▼
+fingerprint F1
+       │
+       ▼
+vector V1
+
+Embedding Contract E2
+  different model/revision/etc.
+       │
+       ▼
+fingerprint F2
+       │
+       ▼
+vector V2
+```
+
+E1 may organize the source near `edge processing`; E2 may organize it near `near-edge processing`. This is expected.
+
+The fingerprint means only:
+
+```text
+F1 = source AAA123 processed under contract E1
+F2 = source AAA123 processed under contract E2
+```
+
+### 88.1 Persistence
+
+The authoritative fingerprint MUST be stored in the PostgreSQL Representation Registry.
+
+Recommended fields:
+
+```text
+representations
+────────────────────────
+representation_id
+object_id
+element_id
+contract_id
+source_digest
+fingerprint
+generation_id
+state
+provenance_id
+created_at
+```
+
+Qdrant MAY store a copy of `fingerprint`, `representation_id`, and `generation_id` in payload metadata for reconciliation and debugging.
+
+---
+
+## 89. Entity Identity Model
+
+Entity identity MUST be separated from naming, classification, roles, and capabilities.
+
+```rust
+pub struct UsdmEntity {
+    pub id: EntityId,
+    pub uri: UsdmUri,
+
+    pub organization_id: OrganizationId,
+    pub project_id: ProjectId,
+
+    pub entity_type: EntityType,
+
+    pub canonical_name: String,
+    pub aliases: Vec<EntityAlias>,
+
+    pub classes: Vec<EntityClassRef>,
+    pub contextual_roles: Vec<EntityRoleRef>,
+
+    pub attributes: HashMap<String, AttributeValue>,
+
+    pub evidence: Vec<EvidenceReference>,
+    pub confidence: Option<f32>,
+    pub status: SemanticStatus,
+
+    pub validity: Option<ValidityInterval>,
+
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+```
+
+Example:
+
+```text
+Entity:
+  Apollo
+
+EntityType:
+  Product
+
+Canonical Name:
+  Apollo
+
+Aliases:
+  Apollo ADU
+  Apollo Edge AI Unit
+
+Classes:
+  Active Deterrence Unit
+  Edge AI Device
+  Non-Lighting Device
+
+Contextual Roles:
+  Edge Processing Node
+  Detection Node
+  Connectivity Node
+```
+
+Capabilities SHOULD normally be represented as Knowledge Objects and/or semantic Relationships:
+
+```text
+Apollo HAS_CAPABILITY Edge AI Event Detection
+Apollo HAS_CAPABILITY Public WiFi
+Apollo HAS_CAPABILITY 5G Readiness
+Apollo HAS_CAPABILITY Active Deterrence
+```
+
+### 89.1 Canonical-name selection
+
+Recommended precedence:
+
+1. explicit user/admin designation;
+2. authoritative manufacturer/product/legal name;
+3. repeated formal name across authoritative sources;
+4. most stable unambiguous name;
+5. machine entity-resolution proposal;
+6. human confirmation when ambiguity remains.
+
+A class name MUST NOT replace product identity merely because it is descriptive.
+
+Correct:
+
+```text
+Apollo IS_A Active Deterrence Unit
+```
+
+Incorrect:
+
+```text
+canonical_name = Active Deterrence Unit
+```
+
+### 89.2 Entity resolution
+
+Entity resolution SHOULD consider:
+
+- exact and normalized names;
+- aliases and acronyms;
+- manufacturer/owner;
+- product/model identifiers;
+- stable attributes;
+- semantic relationships;
+- source authority;
+- temporal overlap;
+- explicit user confirmation.
+
+Ambiguous candidates MUST remain separate until merge confidence/policy is satisfied.
+
+---
+
+## 90. Query Understanding and Concept Resolution
+
+A query may refer to a class or concept without naming a known Entity.
+
+Example:
+
+```text
+"Give me the salient capabilities of an ADU
+and is there one already available?"
+```
+
+Resolution:
+
+```text
+ADU
+  ↓
+Active Deterrence Unit
+  ↓
+canonical class/concept
+  ↓
+IS_A traversal
+  ↓
+Apollo
+```
+
+Apollo can therefore be discovered without appearing in the query.
+
+```rust
+pub struct QueryUnderstanding {
+    pub intent: QueryIntent,
+    pub mentions: Vec<QueryMention>,
+    pub resolved_concepts: Vec<ResolvedConcept>,
+    pub temporal_constraints: Vec<TemporalConstraint>,
+    pub requested_facets: Vec<QueryFacet>,
+}
+```
+
+Query Understanding is operational state. Accepted durable aliases/class relationships MAY be promoted into USDM with provenance.
+
+---
+
+## 91. Knowledge Resolver
+
+USDM stores durable knowledge. Query-time collation belongs to a Knowledge Resolver.
+
+```text
+User Query
+    │
+    ▼
+Query Understanding
+    │
+    ▼
+Concept Resolution
+    │
+    ▼
+Search Planner
+    │
+ ┌──┼──────────┬──────────┐
+ ▼  ▼          ▼          ▼
+Lex Dense    Graph      Lineage/Structured
+ └──┼──────────┴──────────┘
+    ▼
+Fusion / Candidate Set
+    │
+    ▼
+KNOWLEDGE RESOLVER
+    │
+    ├── Entity resolution
+    ├── alias/class expansion
+    ├── Knowledge Object collation
+    ├── relationship traversal
+    ├── validity/temporal filtering
+    ├── authority/conflict handling
+    ├── deduplication
+    └── query-dependent salience
+    │
+    ▼
+Evidence Assembly
+    │
+    ▼
+Context Compiler
+```
+
+```rust
+#[async_trait]
+pub trait KnowledgeResolver {
+    async fn resolve(
+        &self,
+        request: KnowledgeResolveRequest,
+    ) -> Result<ResolvedKnowledgeSet, KnowledgeResolveError>;
+}
+```
+
+### 91.1 Knowledge Objects versus salience
+
+A Knowledge Object is durable.
+
+Salience is query-dependent.
+
+For a public-safety ADU query:
+
+```text
+Edge event detection
+Active deterrence
+Camera / vision
+Incident events
+Connectivity
+```
+
+may rank highest.
+
+For a connectivity query:
+
+```text
+5G readiness
+Public WiFi
+Backhaul
+Edge networking
+```
+
+may rank highest.
+
+USDM MUST NOT encode one universal salience ranking as canonical truth.
+
+---
+
+## 92. Validity Is Distinct from Staleness
+
+An older product or model can remain intentionally valid knowledge.
+
+USDM v3 introduces an explicit applicability interval.
+
+```rust
+pub struct ValidityInterval {
+    pub valid_from: Option<DateTime<Utc>>,
+    pub valid_to: Option<DateTime<Utc>>,
+
+    pub status: ValidityStatus,
+    pub scope: Option<ValidityScope>,
+
+    pub evidence: Vec<EvidenceReference>,
+}
+```
+
+```rust
+pub enum ValidityStatus {
+    Planned,
+    Current,
+    Historical,
+    Deprecated,
+    Retired,
+    Withdrawn,
+    Unknown,
+}
+```
+
+Example:
+
+```text
+Apollo Gen 2 Specification
+
+Version:
+  7
+
+Lifecycle:
+  Production + Frozen
+
+Validity:
+  2022-01-01 → 2025-06-30
+  Historical
+
+Embedding Representation:
+  Valid
+```
+
+The embedding is not stale merely because the product generation is historical.
+
+### 92.1 Four independent dimensions
+
+| Dimension | Meaning |
+|---|---|
+| Version | Which revision is this? |
+| Lifecycle | Draft / Review / Approved / Production / Archived |
+| Validity | When/where/to whom is the knowledge applicable? |
+| Representation freshness | Does a derived Representation still match its source and contract? |
+
+`RepresentationState::Stale` SHOULD be reserved for derived state that no longer matches its source/dependencies.
+
+Example:
+
+```text
+Element digest when embedded = ABC
+Current Element digest       = XYZ
+
+ABC != XYZ
+    ↓
+Representation = STALE
+```
+
+By contrast:
+
+```text
+Product generation is no longer current
+    ↓
+ValidityStatus = Historical or Retired
+```
+
+### 92.2 Query-time validity
+
+The Knowledge Resolver SHOULD infer temporal applicability from query intent.
+
+```text
+"What Apollo model is currently available?"
+→ Current
+
+"What did Customer X deploy in 2023?"
+→ valid_at = 2023
+
+"Compare the older Apollo with the current one."
+→ Historical + Current
+```
+
+Validity MAY apply to Objects, Entities, Knowledge Objects, Relationships, and domain facts.
+
+---
+
+## 93. SearchDocument Persistence
+
+A `SearchDocument` is a logical derived retrieval projection.
+
+It MUST be persisted separately from backend-specific execution indexes.
+
+Recommended structure:
+
+```rust
+pub struct SearchDocument {
+    pub id: SearchDocumentId,
+
+    pub project_id: ProjectId,
+    pub source: NodeReference,
+
+    pub searchable_text: Option<String>,
+
+    pub dense_representation_id: Option<RepresentationId>,
+    pub sparse_representation_id: Option<RepresentationId>,
+    pub visual_representation_id: Option<RepresentationId>,
+
+    pub entity_ids: Vec<EntityId>,
+    pub knowledge_object_ids: Vec<KnowledgeObjectId>,
+
+    pub metadata: SearchMetadata,
+    pub validity: Option<ValidityInterval>,
+
+    pub generation_id: GenerationId,
+    pub projection_digest: ContentDigest,
+
+    pub state: SearchProjectionState,
+}
+```
+
+### 93.1 Physical persistence
+
+```text
+PostgreSQL
+  ├── SearchDocument registry
+  ├── searchable text
+  ├── initial tsvector lexical index
+  ├── source/provenance refs
+  ├── Entity / KnowledgeObject refs
+  ├── generation
+  ├── projection digest
+  ├── validity
+  ├── permissions
+  └── projection state
+
+Qdrant
+  ├── vector
+  ├── SearchDocument ID
+  ├── Representation ID
+  ├── generation
+  ├── authorization/filter payload
+  ├── validity filter payload
+  └── optional fingerprint copy
+```
+
+PostgreSQL answers:
+
+> What retrieval projection should exist?
+
+Qdrant answers:
+
+> Which vectors are nearest under the requested filters?
+
+Qdrant MUST NOT become the SearchDocument registry of record.
+
+---
+
+## 94. SearchProjectionService — Rust Control Plane Ownership
+
+Projection lifecycle SHOULD be owned by the BrahmiOS Rust Control Plane.
+
+```rust
+pub enum SearchProjectionState {
+    Building,
+    IndexPending,
+    Ready,
+    Failed,
+    Superseded,
+    Archived,
+}
+```
+
+PostgreSQL and Qdrant do not share one ACID transaction. Publication MUST therefore use a recoverable state machine.
+
+```text
+BUILDING
+   ↓
+PostgreSQL SearchDocument committed
+   ↓
+INDEX_PENDING
+   ↓
+lexical index updated
+   ↓
+Qdrant point written
+   ↓
+validation / reconciliation
+   ↓
+READY
+```
+
+Failure leaves a retryable state.
+
+```rust
+pub struct SearchProjectionService {
+    pub usdm: Arc<dyn UsdmRepository>,
+    pub representations: Arc<dyn RepresentationRegistry>,
+    pub lexical: Arc<dyn LexicalIndex>,
+    pub vector: Arc<dyn VectorIndex>,
+}
+```
+
+```rust
+#[async_trait]
+pub trait SearchProjector {
+    async fn project(
+        &self,
+        request: SearchProjectionRequest,
+    ) -> Result<SearchDocument, SearchProjectionError>;
+
+    async fn reconcile(
+        &self,
+        id: SearchDocumentId,
+    ) -> Result<SearchProjectionState, SearchProjectionError>;
+
+    async fn remove_generation(
+        &self,
+        generation_id: GenerationId,
+    ) -> Result<(), SearchProjectionError>;
+}
+```
+
+Python/model workers MAY produce embeddings, captions, detections, OCR, transcripts, or reranking features.
+
+They SHOULD NOT own SearchDocument lifecycle or canonical Qdrant publication semantics.
+
+Recommended boundary:
+
+```text
+Rust
+  │
+  ├── requests embedding
+  ▼
+Python/GPU Worker
+  │
+  └── returns vector/result
+  ▼
+Rust
+  ├── validates
+  ├── registers Representation
+  ├── builds SearchDocument
+  ├── commits PostgreSQL
+  ├── projects Qdrant
+  └── marks READY
+```
+
+This preserves the BrahmiOS rule:
+
+> **Rust owns the OS; Python provides model capabilities.**
+
+---
+
+## 95. Project-Aware Context Compilation
+
+A model invocation SHOULD assemble:
+
+```text
+System Policy
+    +
+ProjectProfile
+    +
+Pinned/approved Project Knowledge
+    +
+Query-resolved Project Knowledge
+    +
+Conversation Summary / Recent Turns
+    +
+Current Query
+```
+
+`ContextProjection` SHOULD record:
+
+```rust
+pub struct ProjectContextReference {
+    pub project_id: ProjectId,
+    pub project_generation: u64,
+    pub project_profile_version: Option<u64>,
+}
+```
+
+A project-generation change does not automatically invalidate every context segment.
+
+Segment-level content digests remain the fine-grained cache-reuse mechanism.
+
+---
+
+## 96. Complete USDM v3 End-to-End Framework
+
+```text
+                         SOURCE / ARTIFACT
+                                │
+                                ▼
+                         SourceDescriptor
+                                │
+                                ▼
+                           UsdmObject
+                                │
+                                ▼
+                           UsdmElements
+                                │
+                ┌───────────────┼────────────────┐
+                ▼               ▼                ▼
+             Entities     Knowledge Objects   Relationships
+                │               │                │
+                └───────────────┼────────────────┘
+                                ▼
+                      Validity / Temporal
+                                │
+                                ▼
+                       Lineage / Events
+                                │
+                                ▼
+                    ProjectKnowledgeState
+                         generation + 1
+                                │
+                                ▼
+                         Representations
+                                │
+                      RepresentationContract
+                                │
+                    RepresentationFingerprint
+                                │
+                                ▼
+                    RepresentationGeneration
+                                │
+                                ▼
+                         SearchDocument
+                                │
+                     Rust Projection Service
+                      ┌─────────┴─────────┐
+                      ▼                   ▼
+                 PostgreSQL            Qdrant
+               registry/lexical         vectors
+                      └─────────┬─────────┘
+                                │
+                                ▼
+                           USER QUERY
+                                │
+                                ▼
+                      Query Understanding
+                                │
+                       Concept Resolution
+                                │
+                                ▼
+                          Search Planner
+                 ┌──────────────┼───────────────┐
+                 ▼              ▼               ▼
+              Lexical         Dense        Graph/Lineage
+                 └──────────────┼───────────────┘
+                                ▼
+                         Fusion / Rerank
+                                │
+                                ▼
+                       Knowledge Resolver
+                 ┌──────────────┼───────────────┐
+                 ▼              ▼               ▼
+             Entity         KO Collation    Validity /
+            Resolution                       Salience
+                 └──────────────┼───────────────┘
+                                ▼
+                         Evidence Assembly
+                                │
+                                ▼
+                         Context Compiler
+                                │
+             ProjectProfile + pinned knowledge
+             + resolved evidence + conversation
+                                │
+                                ▼
+                        ContextProjection
+                                │
+                                ▼
+                           Model Fabric
+                    ┌───────────┼───────────┐
+                    ▼           ▼           ▼
+                Prefix Cache  Paged KV   KV Compression
+                    └───────────┼───────────┘
+                                ▼
+                             LLM/VLM
+                                │
+                                ▼
+                       Answer / New Artifact
+                                │
+                   accepted as durable knowledge?
+                       ┌────────┴────────┐
+                       ▼                 ▼
+                      no                yes
+                       │                 │
+                  transient       USDM Object /
+                                  KnowledgeObject
+                                       │
+                                provenance + lineage
+                                       │
+                                       └──→ ProjectKnowledgeState
+```
+
+---
+
+## 97. v3 Separation of Concerns
+
+```text
+Source bytes
+    ≠
+Object / Element
+    ≠
+Entity
+    ≠
+Knowledge Object
+    ≠
+Representation
+    ≠
+RepresentationFingerprint
+    ≠
+SearchDocument
+    ≠
+ProjectKnowledgeState
+    ≠
+ProjectProfile
+    ≠
+ContextProjection
+    ≠
+KV cache
+```
+
+### Source/Object/Element
+What was supplied and where information occurs.
+
+### Entity
+What identifiable thing or concept is being discussed.
+
+### Knowledge Object
+What reusable fact is known, with evidence and applicability.
+
+### Representation
+A reproducible machine-derived view.
+
+### RepresentationFingerprint
+Identity of a processing operation, not semantic meaning.
+
+### SearchDocument
+A rebuildable retrieval projection.
+
+### ProjectKnowledgeState
+Which durable project knowledge generation is current.
+
+### ProjectProfile
+Compact persistent orientation.
+
+### Knowledge Resolver
+Query-time semantic collation, conflict handling, validity, and salience.
+
+### ContextProjection
+The exact budgeted evidence/context assembled for inference.
+
+### KV Cache
+Transient runtime acceleration owned by Model Fabric.
+
+---
+
+# Appendix H — USDM v3 Change Log
+
+USDM v3 retains the complete Wiki-authoritative v1 foundation and the v2 additions, while formalizing the current design review.
+
+New or clarified in v3:
+
+1. `ProjectKnowledgeState`.
+2. `ProjectProfile`.
+3. Explicit separation of project knowledge from model context.
+4. `RepresentationFingerprint` defined as processing identity.
+5. PostgreSQL as authoritative fingerprint registry.
+6. Entity canonical name, aliases, classes, roles, and capabilities separated.
+7. Canonical-name selection precedence.
+8. Query Understanding and Concept Resolution.
+9. `KnowledgeResolver`.
+10. Query-dependent salience separated from durable Knowledge Objects.
+11. `ValidityInterval`.
+12. `ValidityStatus`.
+13. Version vs Lifecycle vs Validity vs Representation Freshness explicitly separated.
+14. Historical products/models are not automatically stale.
+15. SearchDocument persistence contract.
+16. PostgreSQL SearchDocument registry.
+17. PostgreSQL lexical search as the initial implementation.
+18. Qdrant as derived vector execution index.
+19. `SearchProjectionState`.
+20. Rust-owned `SearchProjectionService`.
+21. Recoverable PostgreSQL/Qdrant publication and reconciliation.
+22. Python workers restricted to model capabilities rather than search-projection lifecycle.
+23. Project generation recorded in ContextProjection.
+24. Segment-level hashes retained for fine-grained prefix/KV reuse.
+25. Complete query path: Query Understanding → Search Planner → Knowledge Resolver → Context Compiler.
+26. Complete ingestion path through ProjectKnowledgeState and retrieval projection publication.
+
+The central v3 architectural rule remains:
+
+> **USDM is the BrahmiOS knowledge ABI. Rust owns canonical lifecycle and orchestration; model runtimes and indexes are replaceable capabilities and projections.**
